@@ -5,6 +5,8 @@ import SwiftUI
 struct TrackQueueList<Row: View>: View {
     let tracks: [SoundCloudTrack]
     let currentTrackURN: String?
+    /// Incremented to scroll the current track into view.
+    var revealCurrentTrackRequest = 0
     let onMove: (IndexSet, Int) -> Void
     @ViewBuilder let row: (SoundCloudTrack) -> Row
 
@@ -136,6 +138,12 @@ struct TrackQueueList<Row: View>: View {
             .onPreferenceChange(QueueRowFramesKey.self) { rowFrames = $0 }
             .onAppear {
                 if let urn = currentTrackURN {
+                    proxy.scrollTo(QueueRowIdentity(urn: urn, isDragged: false), anchor: .center)
+                }
+            }
+            .onChange(of: revealCurrentTrackRequest) { _, _ in
+                guard draggedURN == nil, let urn = currentTrackURN else { return }
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
                     proxy.scrollTo(QueueRowIdentity(urn: urn, isDragged: false), anchor: .center)
                 }
             }

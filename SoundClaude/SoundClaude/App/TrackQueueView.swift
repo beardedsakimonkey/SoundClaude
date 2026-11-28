@@ -7,6 +7,7 @@ struct TrackQueueView: View {
     let onSelectSource: () -> Void
 
     private let likes: LikesController
+    @State private var revealCurrentTrackRequest = 0
 
     init(
         model: AppModel,
@@ -84,6 +85,11 @@ struct TrackQueueView: View {
                             .accessibilityHidden(true)
                         QueueSourceButton(label: sourceLabel, action: onSelectSource)
                             .id(sourceLabel.title)
+                        Spacer(minLength: 0)
+                        if let currentURN = model.playback.currentTrack?.urn,
+                           tracks.contains(where: { $0.urn == currentURN }) {
+                            QueueRevealCurrentTrackButton { revealCurrentTrackRequest += 1 }
+                        }
                     }
                     .padding(.top, 8)
                 }
@@ -99,6 +105,7 @@ struct TrackQueueView: View {
                     TrackQueueList(
                         tracks: tracks,
                         currentTrackURN: model.playback.currentTrack?.urn,
+                        revealCurrentTrackRequest: revealCurrentTrackRequest,
                         onMove: moveTracks
                     ) { track in
                         QueueTrackRow(
@@ -231,6 +238,27 @@ private struct QueueSourceButton: View {
         .onDisappear { isHovered = false }
         .contentHelp("Playing from \(label.title)")
         .accessibilityLabel("Playing from \(label.title)")
+    }
+}
+
+private struct QueueRevealCurrentTrackButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "scope")
+                .font(.system(size: 13))
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                // Wider than tall so the button does not heighten the source line.
+                .frame(width: 28, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onContentHover { isHovered = $0 }
+        .onDisappear { isHovered = false }
+        .contentHelp("Scroll to current track")
+        .accessibilityLabel("Scroll to current track")
     }
 }
 
