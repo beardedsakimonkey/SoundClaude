@@ -524,7 +524,7 @@ private struct PlayerFooterTimestamps: View {
     }
 }
 
-private struct PlayerFooterButtonBackground: ViewModifier {
+struct PlayerFooterButtonBackground: ViewModifier {
     var color: Color = .primary
     var isActive: Bool = false
 

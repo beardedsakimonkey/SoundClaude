@@ -16,9 +16,9 @@ struct PlayerSpeedControl: View {
             Text(rateLabel)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(isShowingSpeed ? Color.orange : Color.primary)
+                .foregroundStyle(isShowingSpeed ? Color.accentColor : Color.primary)
                 .frame(width: 44, height: 44)
-                .modifier(PlayerSpeedHoverFeedback(color: .orange, isActive: isShowingSpeed, cornerRadius: 22))
+                .modifier(PlayerFooterButtonBackground(color: .accentColor, isActive: isShowingSpeed))
         }
         .buttonStyle(PlayerFooterButtonStyle())
         .keyboardShortcut("x", modifiers: [])
@@ -51,34 +51,6 @@ struct PlayerSpeedControl: View {
                     .ignoresSafeArea()
             }
         }
-    }
-}
-
-private struct PlayerSpeedHoverFeedback: ViewModifier {
-    var color: Color = .primary
-    var isActive: Bool = false
-    var cornerRadius: CGFloat = defaultCornerRadius
-
-    static let defaultCornerRadius: CGFloat = 10
-
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovering = false
-
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(isActive ? color.opacity(0.12) : Color.primary.opacity(isHovering && isEnabled ? 0.08 : 0))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(color.opacity(isActive && isHovering && isEnabled ? 0.12 * 0.7 : 0))
-            }
-            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-            .onContentHover { isHovering = $0 }
-            .animation(.easeInOut(duration: 0.15), value: isHovering && isEnabled)
     }
 }
 
