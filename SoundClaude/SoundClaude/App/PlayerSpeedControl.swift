@@ -247,7 +247,7 @@ private struct PlayerSpeedSlider: View {
     private func markerLabel(_ speed: Float, isHighlighted: Bool = false) -> some View {
         let label = speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
         return Text(label)
-            .font(.system(size: 14, weight: speed == 1 ? .semibold : .regular))
+            .font(.system(size: 14, weight: .regular))
             .monospacedDigit()
             .foregroundStyle(Color.primary)
             // Swap the digits outright as the traveling label moves instead of crossfading them.
