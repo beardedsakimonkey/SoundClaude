@@ -65,9 +65,6 @@ struct TrackListRow: View {
                 .opacity(track.access == .protected ? protectedTrackOpacity : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if showsDuration {
-                Spacer()
-            }
-            if showsDuration {
                 Text(duration)
                     .font((isCompact ? Font.caption : .subheadline).monospacedDigit())
                     .foregroundStyle(.secondary)
