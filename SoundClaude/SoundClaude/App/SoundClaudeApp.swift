@@ -24,6 +24,7 @@ struct SoundClaudeApp: App {
         WindowGroup {
             mainView
                 .frame(minWidth: 760, minHeight: 600)
+                .background(FrontOfOtherInstances())
                 .onAppear { LaunchMetrics.markOnce("Root view appeared") }
                 .task {
                     await model.start()
@@ -148,6 +149,60 @@ private final class DockMenuDelegate: NSObject, NSApplicationDelegate {
         add("Next Track", action: #selector(PlaybackController.next), enabled: hasQueue)
         add("Previous Track", action: #selector(PlaybackController.previous), enabled: hasQueue)
         return menu
+    }
+}
+
+/// A second instance restores its window at the first instance's frame, and can
+/// come up behind it when launch activation is declined, so it looks like
+/// nothing opened. Cascade the first window off the other instances' frontmost
+/// window and order it in front.
+private struct FrontOfOtherInstances: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { OrderingView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class OrderingView: NSView {
+        private static var didOrder = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, !Self.didOrder else { return }
+            Self.didOrder = true
+            let current = NSRunningApplication.current
+            guard let bundleID = current.bundleIdentifier else { return }
+            let others = Set(
+                NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                    .map(\.processIdentifier)
+                    .filter { $0 != current.processIdentifier }
+            )
+            guard !others.isEmpty else { return }
+            DispatchQueue.main.async {
+                if let topLeft = Self.frontmostWindowTopLeft(ownedBy: others) {
+                    window.setFrameTopLeftPoint(window.cascadeTopLeft(from: topLeft))
+                }
+                NSApp.activate()
+                window.orderFrontRegardless()
+            }
+        }
+
+        /// The top-left corner, in AppKit screen coordinates, of the frontmost
+        /// normal window owned by one of `pids`.
+        private static func frontmostWindowTopLeft(ownedBy pids: Set<pid_t>) -> NSPoint? {
+            guard let list = CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+            ) as? [[String: Any]],
+                let primaryHeight = NSScreen.screens.first?.frame.height
+            else { return nil }
+            for info in list {
+                guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid),
+                      info[kCGWindowLayer as String] as? Int == 0,
+                      let boundsInfo = info[kCGWindowBounds as String],
+                      let bounds = CGRect(dictionaryRepresentation: boundsInfo as! CFDictionary)
+                else { continue }
+                // Window-server bounds have a top-left origin on the primary screen.
+                return NSPoint(x: bounds.minX, y: primaryHeight - bounds.minY)
+            }
+            return nil
+        }
     }
 }
 
