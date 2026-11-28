@@ -67,40 +67,43 @@ struct TrackListRow: View {
             if showsDuration {
                 Spacer()
             }
-            Group {
-                if showsDuration {
-                    Text(duration)
-                        .font((isCompact ? Font.caption : .subheadline).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                        // Keep the duration's width so hover does not change text truncation.
-                        .opacity(isHovering ? 0 : track.access == .protected ? protectedTrackOpacity : 1)
-                } else {
-                    // Without a duration, reserve only the hover button's width.
-                    Color.clear.frame(width: 28, height: 28)
-                }
-            }
-            .overlay {
-                // Mounting a Menu is expensive, so wait for the first hover. It stays
-                // mounted afterward so that leaving the row can't remove an open menu.
-                if hasHovered {
-                    trailingHoverButton
-                        .fixedSize()
-                        .background {
-                            Circle()
-                                .fill(Color.primary.opacity(isHoveringMenu ? 0.1 : 0))
-                                .frame(width: 28, height: 28)
+            if showsDuration {
+                Text(duration)
+                    .font((isCompact ? Font.caption : .subheadline).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    // Keep the duration's width so hover does not change text truncation.
+                    .opacity(isHovering ? 0 : track.access == .protected ? protectedTrackOpacity : 1)
+                    .overlay {
+                        // Mounting a Menu is expensive, so wait for the first hover. It stays
+                        // mounted afterward so that leaving the row can't remove an open menu.
+                        if hasHovered {
+                            hoverButton
+                                .opacity(isHovering ? 1 : 0)
+                                .allowsHitTesting(isHovering)
+                                .accessibilityHidden(!isHovering)
                         }
-                        .contentShape(Circle())
-                        .opacity(isHovering ? 1 : 0)
-                        .allowsHitTesting(isHovering)
-                        .accessibilityHidden(!isHovering)
-                        .onContentHover { isHoveringMenu = $0 }
-                }
+                    }
+            } else if isHovering {
+                // Without a duration, mount the button only while hovered rather than
+                // reserving its width, so the title can use the full row at rest.
+                hoverButton
             }
         }
         .padding(.vertical, isCompact ? Self.compactPadding : 6)
         .padding(.horizontal, isCompact ? Self.compactPadding : 7)
+    }
+
+    private var hoverButton: some View {
+        trailingHoverButton
+            .fixedSize()
+            .background {
+                Circle()
+                    .fill(Color.primary.opacity(isHoveringMenu ? 0.1 : 0))
+                    .frame(width: 28, height: 28)
+            }
+            .contentShape(Circle())
+            .onContentHover { isHoveringMenu = $0 }
     }
 
     private var interactiveRow: some View {
@@ -126,7 +129,12 @@ struct TrackListRow: View {
             }
             .onContentHover { hovering in
                 isHovering = hovering
-                if hovering { hasHovered = true }
+                if hovering {
+                    hasHovered = true
+                } else {
+                    // The queue's button unmounts without reporting its hover ending.
+                    isHoveringMenu = false
+                }
             }
             .onChange(of: playback[isCurrentTrack: track.urn]) { _, _ in
                 isStartingPlayback = false
