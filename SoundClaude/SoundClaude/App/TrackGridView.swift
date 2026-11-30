@@ -54,15 +54,17 @@ struct TrackLayoutPicker: View {
 private enum TrackGridMetrics {
     // Cap artwork at 300 pixels at 2x, matching the .square300 rendition.
     static let maximumTileWidth: CGFloat = 150
+    static let minimumTileWidth: CGFloat = 120
     static let columnSpacing: CGFloat = 16
 
+    // Mirrors GridItem.adaptive: as many minimum-width columns as fit, grown up to the maximum.
     static func columnCount(forWidth width: CGFloat) -> Int {
-        max(1, Int(ceil((width + columnSpacing) / (maximumTileWidth + columnSpacing))))
+        max(1, Int((width + columnSpacing) / (minimumTileWidth + columnSpacing)))
     }
 
     static func tileWidth(forWidth width: CGFloat) -> CGFloat {
         let count = CGFloat(columnCount(forWidth: width))
-        return max(0, (width - columnSpacing * (count - 1)) / count)
+        return min(maximumTileWidth, max(0, (width - columnSpacing * (count - 1)) / count))
     }
 }
 
@@ -77,38 +79,35 @@ private extension EnvironmentValues {
     }
 }
 
-// Keep gaps consistent as the window resizes. The width lives here so that resizing
-// reuses the stored content instead of re-evaluating the parent's tiles.
-private struct CompactTrackGrid<Content: View>: View {
+// The grid picks its column count during layout, so the first layout already has its real
+// columns. The tile width is measured only to size the artwork, which the glass needs up
+// front. It lives here so that resizing reuses the stored content instead of re-evaluating
+// the parent's tiles, and it holds still while capped tiles leave space at the end.
+private struct TrackGrid<Content: View>: View {
     @ViewBuilder let content: Content
 
-    // Zero-width tiles collapse the first layout and reset the enclosing scroll offset.
-    @State private var width: CGFloat = TrackGridMetrics.maximumTileWidth
+    @State private var tileWidth = TrackGridMetrics.maximumTileWidth
 
-    private var tileWidth: CGFloat {
-        TrackGridMetrics.tileWidth(forWidth: width)
-    }
-
-    private var columns: [GridItem] {
-        let count = TrackGridMetrics.columnCount(forWidth: width)
-        return Array(
-            repeating: GridItem(
-                .fixed(tileWidth),
-                spacing: TrackGridMetrics.columnSpacing,
-                alignment: .top
+    private static var columns: [GridItem] {
+        [GridItem(
+            .adaptive(
+                minimum: TrackGridMetrics.minimumTileWidth,
+                maximum: TrackGridMetrics.maximumTileWidth
             ),
-            count: count
-        )
+            spacing: TrackGridMetrics.columnSpacing,
+            alignment: .top
+        )]
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+        LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 20) {
             content
         }
         .environment(\.trackGridTileWidth, tileWidth)
-        // The zero minimum lets this shrink below the fixed columns' current width.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            TrackGridMetrics.tileWidth(forWidth: geometry.size.width)
+        } action: { tileWidth = $0 }
     }
 }
 
@@ -138,7 +137,7 @@ struct TrackArtworkGrid<Content: View>: View {
     #endif
 
     var body: some View {
-        CompactTrackGrid {
+        TrackGrid {
             ForEach(tracks) { track in
                 content(track)
                     .modifier(FadeInUntilRevealed(hasRevealed: $hasRevealedTiles, isEnabled: fadesIn))
