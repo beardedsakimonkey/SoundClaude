@@ -8,6 +8,7 @@ struct TrackListRow: View {
     let likes: LikesController
     var isCompact = false
     var showsDuration = true
+    var showsLikeCount = true
     /// Off where dragging the row does something else, such as reordering the queue.
     var isPlaylistDraggable = true
     var onAddToQueue: ((SoundCloudTrack) -> Void)? = nil
@@ -243,7 +244,7 @@ struct TrackListRow: View {
                 reduceMotion ? nil : .easeInOut(duration: 0.2),
                 value: showsPlaybackIndicator
             )
-            let likeCount = likes.likeCount(for: track)
+            let likeCount = showsLikeCount ? likes.likeCount(for: track) : nil
             let showsLikeIndicator = likeCount != nil || isLiked
             metadataLine(likeCount: likeCount, isLiked: isLiked, showsLikeIndicator: showsLikeIndicator)
                 .font(isCompact ? .subheadline : .callout)

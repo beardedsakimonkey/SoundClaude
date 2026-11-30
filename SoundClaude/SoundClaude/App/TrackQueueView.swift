@@ -144,6 +144,7 @@ private struct QueueTrackRow: View {
             artworkLoader: model.artworkLoader,
             likes: model.likes,
             showsDuration: false,
+            showsLikeCount: false,
             isPlaylistDraggable: false,
             onRemoveFromQueue: model.removeFromQueue,
             onSelectTrack: onSelectTrack,
