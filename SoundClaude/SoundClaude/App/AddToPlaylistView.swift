@@ -205,18 +205,25 @@ private struct PlaylistToggleRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                TrackArtworkView(
+                PlaylistStackArtwork(
                     artworkURL: artworkURL,
                     loader: artworkLoader,
-                    size: 44
+                    size: 44,
+                    cornerRadius: TrackListRow.artworkCornerRadius
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
                         .opacity(0.95)
-                    if !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    if trackCount != nil || playlist.isPrivate {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            if let trackCountText {
+                                Text(trackCountText)
+                                if playlist.isPrivate { Text("·") }
+                            }
+                            if playlist.isPrivate { PlaylistPrivacyLabel() }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1)
@@ -236,20 +243,19 @@ private struct PlaylistToggleRow: View {
         .disabled(!isEnabled)
         .onContentHover { isHovering = $0 }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([playlist.title, subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel(
+            [playlist.title, trackCountText, playlist.isPrivate ? "Private" : nil]
+                .compactMap { $0 }
+                .joined(separator: ", ")
+        )
         .accessibilityValue(isMember == true ? "Added" : "Not added")
         .accessibilityAddTraits(.isToggle)
     }
 
     private var isEnabled: Bool { (isMember != nil || hasError) && !isUpdating }
 
-    private var subtitle: String {
-        [
-            trackCount.map { "\($0.formatted()) \($0 == 1 ? "track" : "tracks")" },
-            playlist.isPrivate ? "Private" : nil,
-        ]
-        .compactMap { $0 }
-        .joined(separator: " · ")
+    private var trackCountText: String? {
+        trackCount.map { "\($0.formatted()) \($0 == 1 ? "track" : "tracks")" }
     }
 
     @ViewBuilder

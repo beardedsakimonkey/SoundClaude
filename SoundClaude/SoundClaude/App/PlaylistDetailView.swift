@@ -328,7 +328,7 @@ private struct PlaylistPrivacyButton: View {
     }
 }
 
-private struct PlaylistPrivacyLabel: View {
+struct PlaylistPrivacyLabel: View {
     var isUnderlined = false
 
     var body: some View {
