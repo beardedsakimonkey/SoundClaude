@@ -387,7 +387,7 @@ struct SignedInView: View {
                 .navigationSplitViewColumnWidth(
                     min: 180,
                     ideal: 220,
-                    max: 480
+                    max: 320
                 )
         } detail: {
             // Inside the detail column, the queue runs the window's full height,

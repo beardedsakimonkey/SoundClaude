@@ -16,7 +16,7 @@ struct SidebarResizeTests {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .toolbar(removing: .sidebarToggle)
                     .background(NonCollapsingSidebar())
-                    .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 480)
+                    .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
             } detail: {
                 Text(title).navigationTitle(title)
             }
@@ -39,7 +39,7 @@ struct SidebarResizeTests {
         func checkWidth() {
             let controller = split.delegate as! NSSplitViewController
             let width = controller.splitViewItems[0].viewController.view.frame.width
-            precondition(width >= 179.5 && width <= 480.5, "Invalid sidebar width: \(width)")
+            precondition(width >= 179.5 && width <= 320.5, "Invalid sidebar width: \(width)")
             precondition(!split.isSubviewCollapsed(split.arrangedSubviews[0]), "Sidebar collapsed")
         }
         // Send mouse events through the window so this exercises divider tracking.
