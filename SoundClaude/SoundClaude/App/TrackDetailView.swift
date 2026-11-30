@@ -129,10 +129,15 @@ struct TrackDetailView: View {
 
                 if let details {
                     if let description = nonempty(details.description) {
-                        ExpandableDescriptionText(
-                            description: description,
-                            onSelectArtist: onSelectArtist
-                        )
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Description")
+                                .font(.sectionHeading)
+                                .opacity(0.96)
+                            ExpandableDescriptionText(
+                                description: description,
+                                onSelectArtist: onSelectArtist
+                            )
+                        }
                         .modifier(FadeInOnAppear())
                         .id(track.urn)
                     }
