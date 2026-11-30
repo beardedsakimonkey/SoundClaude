@@ -122,7 +122,7 @@ struct TrackCollectionTracks: View {
             }
             .padding(.bottom, 16)
         } else {
-            TrackArtworkList(tracks: tracks, loader: model.artworkLoader) { track in
+            TrackArtworkList(tracks: tracks, loader: model.artworkLoader, fadesIn: fadesInTracks) { track in
                 TrackListRow(
                     track: track,
                     playback: model.playback,
