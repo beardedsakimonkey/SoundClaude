@@ -41,7 +41,7 @@ struct DetailPlayButton: View {
             .animation(nil, value: configuration.isPlaying)
             .foregroundStyle(foregroundColor)
             .font(.title3.weight(.semibold))
-            .padding(.horizontal, configuration.iconOnly ? 0 : 24)
+            .padding(.horizontal, configuration.iconOnly ? 0 : 20)
             .frame(width: configuration.iconOnly ? 44 : nil)
             .frame(minHeight: 24)
         }

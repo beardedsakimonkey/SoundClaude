@@ -41,7 +41,7 @@ struct DetailLikeButton: View {
             }
             .labelStyle(.titleAndIcon)
             .font(.title3.weight(.semibold))
-            .padding(.horizontal, hasCount ? 24 : 0)
+            .padding(.horizontal, hasCount ? 20 : 0)
             .frame(width: hasCount ? nil : 44)
             .frame(minHeight: 24)
         }
