@@ -17,9 +17,11 @@ struct AddToPlaylistView: View {
     @ObservedObject var playlists: PlaylistsController
     let artworkLoader: ArtworkLoader
     @Environment(\.dismiss) private var dismiss
+    /// Membership the server last confirmed.
     @State private var memberships: [String: Bool] = [:]
+    /// Target membership while a request is in flight; clicks flip it (see `syncToggle`).
+    @State private var pendingMemberships: [String: Bool] = [:]
     @State private var failedURNs: Set<String> = []
-    @State private var updatingURNs: Set<String> = []
     @State private var errorMessage: String?
 
     private var ownedPlaylists: [SoundCloudPlaylist] {
@@ -48,8 +50,7 @@ struct AddToPlaylistView: View {
                             trackCount: playlist.trackCount
                                 ?? playlists.cache.contents[playlist.urn]?.tracks.count,
                             artworkLoader: artworkLoader,
-                            isMember: memberships[playlist.urn],
-                            isUpdating: updatingURNs.contains(playlist.urn),
+                            isMember: pendingMemberships[playlist.urn] ?? memberships[playlist.urn],
                             hasError: failedURNs.contains(playlist.urn)
                         ) {
                             toggle(playlist)
@@ -94,8 +95,8 @@ struct AddToPlaylistView: View {
         .padding(24)
         .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
-        .interactiveDismissDisabled(!updatingURNs.isEmpty)
-        .dismissOnOutsideClick(isEnabled: updatingURNs.isEmpty)
+        .interactiveDismissDisabled(!pendingMemberships.isEmpty)
+        .dismissOnOutsideClick(isEnabled: pendingMemberships.isEmpty)
         .task { await playlists.load() }
         .task(id: ownedPlaylists.map(\.urn)) { await loadMemberships() }
     }
@@ -168,20 +169,25 @@ struct AddToPlaylistView: View {
             Task { await loadMemberships() }
             return
         }
-        guard let isMember = memberships[urn], updatingURNs.insert(urn).inserted else { return }
-        memberships[urn] = !isMember
+        guard let initial = memberships[urn] else { return }
         errorMessage = nil
+        let isSyncing = pendingMemberships[urn] != nil
+        pendingMemberships[urn] = !(pendingMemberships[urn] ?? initial)
+        guard !isSyncing else { return }
         Task { @MainActor in
-            defer { updatingURNs.remove(urn) }
-            do {
+            let (confirmed, error) = await syncToggle(
+                from: initial,
+                target: { pendingMemberships[urn] }
+            ) { isMember in
                 if isMember {
-                    try await playlists.removeTrack(track, from: playlist)
-                } else {
                     try await playlists.addTrack(track, to: playlist)
+                } else {
+                    try await playlists.removeTrack(track, from: playlist)
                 }
-            } catch is CancellationError {
-            } catch {
-                memberships[urn] = isMember
+            }
+            memberships[urn] = confirmed
+            pendingMemberships.removeValue(forKey: urn)
+            if let error, !(error is CancellationError) {
                 errorMessage = error.localizedDescription
             }
         }
@@ -194,7 +200,6 @@ private struct PlaylistToggleRow: View {
     let trackCount: Int?
     let artworkLoader: ArtworkLoader
     let isMember: Bool?
-    let isUpdating: Bool
     let hasError: Bool
     let action: () -> Void
 
@@ -252,7 +257,7 @@ private struct PlaylistToggleRow: View {
         .accessibilityAddTraits(.isToggle)
     }
 
-    private var isEnabled: Bool { (isMember != nil || hasError) && !isUpdating }
+    private var isEnabled: Bool { isMember != nil || hasError }
 
     private var trackCountText: String? {
         trackCount.map { "\($0.formatted()) \($0 == 1 ? "track" : "tracks")" }
@@ -268,7 +273,6 @@ private struct PlaylistToggleRow: View {
             Image(systemName: isMember ? "checkmark.square.fill" : "square")
                 .font(.system(size: 16))
                 .foregroundStyle(isMember ? Color.accentColor : Color.secondary)
-                .opacity(isUpdating ? 0.5 : 1)
         } else {
             LoadingSpinner().controlSize(.small)
         }
