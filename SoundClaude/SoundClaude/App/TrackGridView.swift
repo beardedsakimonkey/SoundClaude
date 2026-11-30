@@ -431,7 +431,7 @@ struct TrackGridTile: View {
                         .accessibilityHidden(true)
                 }
             }
-            .buttonStyle(.plain)
+            .artworkPlayButtonStyle(isProtected: track.access == .protected)
             .onChange(of: isPlaybackActive) { animatesIconChange = false }
             .disabled(track.access == .protected)
             .contentHelp(isPlaybackActive ? "Pause" : "Play")

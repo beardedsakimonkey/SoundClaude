@@ -187,7 +187,7 @@ struct TrackListRow: View {
                     .accessibilityHidden(true)
                 }
             }
-            .buttonStyle(.plain)
+            .artworkPlayButtonStyle(isProtected: track.access == .protected)
             .disabled(track.access == .protected)
             .onContentHover { isHoveringArtwork = $0 }
             .contentHelp(isPlaybackActive ? "Pause" : "Play")
@@ -382,6 +382,26 @@ private struct ProtectedTrackArtwork: ViewModifier {
             // Multiplying by gray matches a 35% black overlay without needing the artwork's shape.
             .colorMultiply(isProtected && colorScheme == .dark ? Color(white: 0.65) : .white)
             .opacity(isProtected ? protectedTrackOpacity : 1)
+    }
+}
+
+extension View {
+    /// The plain style, except that a protected track's disabled play button leaves its
+    /// artwork as `protectedTrackArtwork` dims it. A disabled plain button halves its label's
+    /// opacity, which rows mounted without controls during a fast scroll would lack.
+    @ViewBuilder
+    func artworkPlayButtonStyle(isProtected: Bool) -> some View {
+        if isProtected {
+            buttonStyle(UndimmedButtonStyle())
+        } else {
+            buttonStyle(.plain)
+        }
+    }
+}
+
+private struct UndimmedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 
