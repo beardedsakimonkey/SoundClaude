@@ -31,6 +31,7 @@ final class AppModel {
     let feed: FeedController
     let artworkLoader: ArtworkLoader
     let commentDrafts = TrackCommentDraftStore()
+    let commentLikeStore = TrackCommentLikeStore()
     let notificationBadge = NotificationBadge()
 
     private(set) var errorMessage: String?
@@ -404,6 +405,7 @@ final class AppModel {
         discoverCache.reset()
         loadingStations.removeAll()
         commentDrafts.removeAll()
+        commentLikeStore.removeAll()
         errorMessage = nil
         await auth.signOut()
     }

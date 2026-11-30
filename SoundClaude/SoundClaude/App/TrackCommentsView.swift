@@ -41,7 +41,6 @@ struct TrackCommentsView: View {
     // Owned by the list, not the spinner, so scrolling the spinner away does not cancel it.
     @State private var pageTask: Task<Void, Never>?
     @State private var errorMessage: String?
-    @State private var likes = TrackCommentLikes()
     @State private var artworkAccent: ArtworkAccent?
     @State private var accentArtworkURL: URL?
     @State private var avatarPrefetcher = TrackScrollArtworkPrefetcher(
@@ -60,6 +59,8 @@ struct TrackCommentsView: View {
     // Kept by the model so unsent drafts survive leaving the page.
     private var drafts: TrackCommentDrafts { model.commentDrafts.drafts(for: track) }
     private var replies: TrackCommentReplies { drafts.replies }
+    // Kept by the model so counts show at once when the page comes back; a reload refreshes them.
+    private var likes: TrackCommentLikes { model.commentLikeStore.likes(for: track) }
 
     var body: some View {
         let rowTimestampColor = timestampColor
@@ -950,7 +951,39 @@ private struct CommentReplyButtonStyle: ButtonStyle {
     }
 }
 
-/// Like state for one comment list. Rows read it only in their hearts, so a toggle
+/// Like state for recently shown tracks, so a returning page shows its counts at once.
+@MainActor
+final class TrackCommentLikeStore {
+    private static let trackLimit = 20
+    private var tracks: [String: TrackCommentLikes] = [:]
+    // Least recently used first.
+    private var order: [String] = []
+
+    func likes(for track: SoundCloudTrack) -> TrackCommentLikes {
+        let urn = track.urn
+        if let likes = tracks[urn] {
+            if order.last != urn {
+                order.removeAll { $0 == urn }
+                order.append(urn)
+            }
+            return likes
+        }
+        let likes = TrackCommentLikes()
+        tracks[urn] = likes
+        order.append(urn)
+        if order.count > Self.trackLimit {
+            tracks[order.removeFirst()] = nil
+        }
+        return likes
+    }
+
+    func removeAll() {
+        tracks.removeAll()
+        order.removeAll()
+    }
+}
+
+/// Like state for one track's comments. Rows read it only in their hearts, so a toggle
 /// does not update the list or the rest of the row.
 @MainActor @Observable
 final class TrackCommentLikes {
@@ -968,6 +1001,7 @@ final class TrackCommentLikes {
     /// Comments missing from `loaded` have no likes.
     func merge(_ loaded: [String: SoundCloudCommentLikes], for comments: [SoundCloudComment]) {
         for comment in comments where !pendingURNs.contains(comment.urn) {
+            unavailableURNs.remove(comment.urn)
             likes[comment.urn] = loaded[comment.urn] ?? SoundCloudCommentLikes(count: 0, isLiked: false)
         }
     }
