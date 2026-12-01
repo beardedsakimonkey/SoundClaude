@@ -30,6 +30,18 @@ struct SoundCloudUser: Codable, Sendable, Hashable {
     }
 }
 
+extension SoundCloudUser {
+    // SoundCloud allows usernames made only of invisible characters (e.g.
+    // U+200F marks), which render zero-width; fall back to the permalink slug
+    // so the name still shows and stays clickable.
+    static func visibleUsername(_ username: String, permalinkURL: URL) -> String {
+        let isInvisible = username.unicodeScalars.allSatisfy {
+            $0.properties.isWhitespace || $0.properties.generalCategory == .format
+        }
+        return isInvisible ? permalinkURL.lastPathComponent : username
+    }
+}
+
 enum ArtistUserList: String, Codable, Sendable, Hashable, CaseIterable {
     case followers
     case following = "followings"
@@ -1196,7 +1208,7 @@ struct RawUser: Decodable {
         guard let username, let permalinkURL else { return nil }
         return SoundCloudUser(
             urn: urn,
-            username: username,
+            username: SoundCloudUser.visibleUsername(username, permalinkURL: permalinkURL),
             avatarURL: avatarURL,
             permalinkURL: permalinkURL,
             followersCount: followersCount,
