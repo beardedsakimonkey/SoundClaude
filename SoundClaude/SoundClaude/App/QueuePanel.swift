@@ -1,8 +1,7 @@
 import Observation
 import SwiftUI
 
-/// Glass over a fill that tones down what shows through. The queue and the search
-/// suggestions share it.
+/// Glass over a fill that tones down what shows through behind search suggestions.
 struct QueuePanelGlass: ViewModifier {
     let cornerRadius: CGFloat
 
@@ -47,18 +46,19 @@ final class QueuePresentation {
     }
 
     /// The width the queue opens at, from the last time it was resized.
-    /// Read once at launch and not observed, so resizing does not reevaluate views.
-    @ObservationIgnored let initialWidth: CGFloat
+    private(set) var preferredWidth: CGFloat
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         isVisible = defaults.bool(forKey: Self.visibleKey)
         let saved = defaults.double(forKey: Self.widthKey)
-        initialWidth = saved > 0 ? min(max(saved, Self.widthRange.lowerBound), Self.widthRange.upperBound) : 320
+        preferredWidth = saved > 0 ? min(max(saved, Self.widthRange.lowerBound), Self.widthRange.upperBound) : 320
     }
 
     func saveWidth(_ width: CGFloat) {
-        guard width > 0 else { return }
+        let width = min(max(width, Self.widthRange.lowerBound), Self.widthRange.upperBound)
+        guard width != preferredWidth else { return }
+        preferredWidth = width
         defaults.set(Double(width), forKey: Self.widthKey)
     }
 }

@@ -22,6 +22,7 @@ private let track = SoundCloudTrack(
 
 private struct SuggestionFixture: View {
     let harness: SuggestionHarness
+    let presentation: QueuePresentation
 
     /// Stands in for the toolbar's space below the field.
     static let fieldPadding: CGFloat = 20
@@ -33,20 +34,30 @@ private struct SuggestionFixture: View {
         )
         // As in the app: the field above the page, the suggestions over the page.
         VStack(spacing: 0) {
-            SearchField(
-                model: harness.model,
-                suggest: { query in
-                    harness.requests.append(query)
-                    return SoundCloudSearchSuggestions(
-                        queries: ["one", "two", "three"].map { "\(query) \($0)" },
-                        results: [.user(artist), .track(track)]
-                    )
-                },
-                actions: actions
-            )
-            .frame(width: 320)
-            .padding(Self.fieldPadding)
-            SearchSuggestionDropdown(model: harness.model, artworkLoader: ArtworkLoader(), actions: actions)
+            HStack(spacing: 0) {
+                SearchField(
+                    model: harness.model,
+                    suggest: { query in
+                        harness.requests.append(query)
+                        return SoundCloudSearchSuggestions(
+                            queries: ["one", "two", "three"].map { "\(query) \($0)" },
+                            results: [.user(artist), .track(track)]
+                        )
+                    },
+                    actions: actions
+                )
+                .frame(width: 320)
+                .padding(Self.fieldPadding)
+                .frame(maxWidth: .infinity)
+                // The native titlebar reserves this space while the queue is open.
+                if presentation.isVisible {
+                    Color.clear.frame(width: presentation.preferredWidth, height: 1)
+                }
+            }
+            QueueSplitView(presentation: presentation, content: Color.clear, queue: Color.clear)
+                .overlay {
+                    SearchSuggestionDropdown(model: harness.model, artworkLoader: ArtworkLoader(), actions: actions)
+                }
         }
     }
 }
@@ -64,11 +75,15 @@ private struct SearchSuggestionTests {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let window = KeyWindow(
-            contentRect: NSRect(x: 100, y: 100, width: 600, height: 500),
+            contentRect: NSRect(x: 100, y: 100, width: 800, height: 500),
             styleMask: [.titled], backing: .buffered, defer: false
         )
         let harness = SuggestionHarness()
-        let host = NSHostingView(rootView: SuggestionFixture(harness: harness))
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let presentation = QueuePresentation(defaults: defaults)
+        let host = NSHostingView(rootView: SuggestionFixture(harness: harness, presentation: presentation))
         window.contentView = host
         window.makeKeyAndOrderFront(nil)
         // The app routes arrow keys to text views itself; the suggestions must work with that.
@@ -156,6 +171,17 @@ private struct SearchSuggestionTests {
             precondition(harness.requests.isEmpty && harness.searches.isEmpty, "An empty field must suggest nothing")
 
             await type(" fo ")
+            let regionBefore = descendant(SearchDropdownRegion.RegionView.self, in: host)!
+            let xBefore = regionBefore.convert(regionBefore.bounds, to: nil).minX
+            presentation.isVisible = true
+            await pause()
+            let regionAfter = descendant(SearchDropdownRegion.RegionView.self, in: host)!
+            let xAfter = regionAfter.convert(regionAfter.bounds, to: nil).minX
+            precondition(abs(xBefore - xAfter - presentation.preferredWidth / 2) < 1,
+                         "The open dropdown must follow the toolbar field when the queue takes space")
+            precondition(field.currentEditor() != nil, "Docking the queue must preserve search focus")
+            presentation.isVisible = false
+            await pause()
             precondition(harness.requests == ["fo"], "Suggestions must be requested for the trimmed text")
             await down()
             await enter()

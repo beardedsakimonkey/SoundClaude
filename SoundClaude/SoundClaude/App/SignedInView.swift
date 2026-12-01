@@ -391,11 +391,8 @@ struct SignedInView: View {
                     max: 320
                 )
         } detail: {
-            // Inside the detail column, the queue runs the window's full height,
-            // takes its width from the detail alone, and moves the detail's toolbar beside it.
-            QueueInspector(
+            QueueSplitView(
                 presentation: queuePresentation,
-                footerHeight: footerHeight,
                 content: detailPage,
                 queue: TrackQueueView(
                     model: model,
@@ -403,7 +400,20 @@ struct SignedInView: View {
                     onSelectArtist: showArtist,
                     onSelectSource: showQueueSource
                 )
+                .safeAreaPadding(.bottom, max(0, footerHeight - 8))
+                .mask { BottomFadeMask(ignoredEdges: .top) },
+                reservesTitlebarSpace: !isShowingVisualizer
             )
+            .overlay {
+                if searchFieldQuery != nil {
+                    SearchSuggestionDropdown(
+                        model: searchField,
+                        artworkLoader: model.artworkLoader,
+                        bottomInset: footerHeight,
+                        actions: searchFieldActions
+                    )
+                }
+            }
         }
         .background {
             Button("Open search", action: openSearch)
@@ -415,9 +425,6 @@ struct SignedInView: View {
 
     private var detailPage: some View {
         selectedView
-            // A page's minimum width must not push the sidebar off screen when the queue opens.
-            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            .background(QueueToolbarSeparator())
             #if DEBUG
             .overlayPreferenceValue(TrackArtworkQueueDebugKey.self, alignment: .topTrailing) { queues in
                 if let prefetcher = queues.last {
@@ -478,16 +485,6 @@ struct SignedInView: View {
             .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
             .modifier(NavigationPageViewport())
-            .overlay {
-                if searchFieldQuery != nil {
-                    SearchSuggestionDropdown(
-                        model: searchField,
-                        artworkLoader: model.artworkLoader,
-                        bottomInset: footerHeight,
-                        actions: searchFieldActions
-                    )
-                }
-            }
             .toolbar { navigationToolbar }
         }
     }
@@ -729,7 +726,7 @@ struct SignedInView: View {
                     suggest: { [model] in await model.searchSuggestions(for: $0) },
                     actions: searchFieldActions
                 )
-                .frame(width: 320)
+                .modifier(ToolbarSearchWidth())
             }
         }
     }
@@ -981,6 +978,15 @@ struct SignedInView: View {
 
 }
 
+/// AppKit measures a principal toolbar item at its ideal width before moving it to overflow.
+private struct ToolbarSearchWidth: ViewModifier {
+    @Environment(\.pageToolbarWidth) private var available
+
+    func body(content: Content) -> some View {
+        content.frame(width: min(320, max(80, available - 140)))
+    }
+}
+
 /// Fades scrolling content out as it passes behind the footer's glass.
 private struct BottomFadeMask: View {
     var ignoredEdges: Edge.Set = [.top, .leading, .trailing]
@@ -1122,34 +1128,5 @@ private final class RootScrollPositions {
         let position = RememberedScrollPosition()
         positions[id] = position
         return position
-    }
-}
-
-/// Docks the queue beside the content, which narrows to make room, so it can stay open.
-/// Only this view observes visibility, so toggling the queue leaves the navigation body alone.
-private struct QueueInspector<Content: View, Queue: View>: View {
-    @Bindable var presentation: QueuePresentation
-    let footerHeight: CGFloat
-    let content: Content
-    // Constructed by the parent, so visibility changes reuse the same content.
-    let queue: Queue
-
-    var body: some View {
-        content
-            .inspector(isPresented: $presentation.isVisible) {
-                queue
-                    // Run the queue to the window's top, beside the toolbar.
-                    .ignoresSafeArea(.container, edges: .top)
-                    // Inset the list's content to the footer's glass; rows still scroll beneath it.
-                    .safeAreaPadding(.bottom, max(0, footerHeight - 8))
-                    // Reaching past the column's sides would cancel the content's own fade.
-                    .mask { BottomFadeMask(ignoredEdges: .top) }
-                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { presentation.saveWidth($0) }
-                    .inspectorColumnWidth(
-                        min: QueuePresentation.widthRange.lowerBound,
-                        ideal: presentation.initialWidth,
-                        max: QueuePresentation.widthRange.upperBound
-                    )
-            }
     }
 }

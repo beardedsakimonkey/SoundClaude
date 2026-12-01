@@ -6,6 +6,7 @@ struct TrackQueueView: View {
     let onSelectArtist: (SoundCloudUser) -> Void
     let onSelectSource: () -> Void
 
+    @Environment(\.queueTitlebarHeight) private var titlebarHeight
     private let likes: LikesController
     @State private var revealCurrentTrackRequest = 0
 
@@ -46,13 +47,8 @@ struct TrackQueueView: View {
         model.moveQueueTracks(fromOffsets: fullOffsets, toOffset: fullDestination)
     }
 
-    private var canClear: Bool {
-        tracks.contains { $0.urn != model.playback.currentTrack?.urn }
-    }
-
     private var sourceLabel: QueueSourceLabel? {
-        guard !tracks.isEmpty else { return nil }
-        return QueueSourceLabel(
+        QueueSourceLabel(
             queue: model.queue,
             playlistTitle: model.queuePlaylist?.title,
             playlistIsAlbum: model.queuePlaylist?.isAlbum == true
@@ -60,41 +56,45 @@ struct TrackQueueView: View {
     }
 
     var body: some View {
+        let tracks = self.tracks
+        let currentURN = model.playback.currentTrack?.urn
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("Queue")
-                        Text("(\(tracks.count))")
-                            .foregroundStyle(.secondary)
-                            .fontWeight(.regular)
-                    }
-                    .font(.title2.weight(.semibold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // The heading occupies the title bar. All queue controls sit below its drag area.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Queue")
+                Text("(\(tracks.count))")
+                    .foregroundStyle(.secondary)
+                    .fontWeight(.regular)
+            }
+            .font(.title2.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: max(44, titlebarHeight))
 
-                    if canClear {
-                        QueueClearButton(action: model.clearQueue)
-                    }
-                }
-
-                if let sourceLabel {
+            if !tracks.isEmpty {
+                let canClear = tracks.contains { $0.urn != currentURN }
+                let sourceLabel = self.sourceLabel
+                if sourceLabel != nil || canClear {
                     HStack(spacing: 6) {
-                        Text("Playing from:")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        QueueSourceButton(label: sourceLabel, action: onSelectSource)
-                            .id(sourceLabel.title)
+                        if let sourceLabel {
+                            Text("Playing from:")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            QueueSourceButton(label: sourceLabel, action: onSelectSource)
+                                .id(sourceLabel.title)
+                        }
                         Spacer(minLength: 0)
-                        if let currentURN = model.playback.currentTrack?.urn,
+                        if sourceLabel != nil, let currentURN,
                            tracks.contains(where: { $0.urn == currentURN }) {
                             QueueRevealCurrentTrackButton { revealCurrentTrackRequest += 1 }
                         }
+                        if canClear { QueueClearButton(action: model.clearQueue) }
                     }
-                    .padding(.top, 8)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
                 }
             }
-            .padding(16)
 
             Group {
                 if tracks.isEmpty {
@@ -104,7 +104,7 @@ struct TrackQueueView: View {
                 } else {
                     TrackQueueList(
                         tracks: tracks,
-                        currentTrackURN: model.playback.currentTrack?.urn,
+                        currentTrackURN: currentURN,
                         revealCurrentTrackRequest: revealCurrentTrackRequest,
                         onMove: moveTracks
                     ) { track in
@@ -131,6 +131,8 @@ struct TrackQueueView: View {
 // Keep row actions independent of the queue array and drag layout state.
 // Removing or moving another track must not change this row's inputs.
 private struct QueueTrackRow: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
     let track: SoundCloudTrack
     let model: AppModel
     let onSelectTrack: (SoundCloudTrack) -> Void
@@ -143,6 +145,7 @@ private struct QueueTrackRow: View {
             analyzer: model.analyzer,
             artworkLoader: model.artworkLoader,
             likes: model.likes,
+            titleColor: contrast == .increased ? .primary : .primary.opacity(0.82),
             showsDuration: false,
             showsLikeCount: false,
             isPlaylistDraggable: false,

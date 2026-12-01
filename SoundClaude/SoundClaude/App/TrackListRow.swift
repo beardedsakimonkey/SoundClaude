@@ -7,6 +7,7 @@ struct TrackListRow: View {
     let artworkLoader: ArtworkLoader
     let likes: LikesController
     var isCompact = false
+    var titleColor: Color = .primary
     var showsDuration = true
     var showsLikeCount = true
     /// Off where dragging the row does something else, such as reordering the queue.
@@ -209,7 +210,7 @@ struct TrackListRow: View {
                 }
                 let title = Text(track.title)
                     .underline(isHoveringTitle)
-                    .foregroundStyle(isCurrentTrack ? Color.accentColor : Color.primary)
+                    .foregroundStyle(isCurrentTrack ? Color.accentColor : titleColor)
                 Group {
                     if isInteractive {
                         Button {

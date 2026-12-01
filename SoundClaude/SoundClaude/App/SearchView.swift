@@ -361,6 +361,7 @@ struct SearchSuggestionDropdown: View {
     let actions: SearchFieldActions
 
     @State private var pageAnchor = WindowAnchor()
+    @State private var fieldInPage: CGRect?
 
     private static let margin: CGFloat = 12
     /// Space below the field, clear of its glass and focus ring.
@@ -372,28 +373,45 @@ struct SearchSuggestionDropdown: View {
             WindowAnchorView(anchor: pageAnchor)
                 .allowsHitTesting(false)
             if !visible.isEmpty {
-                // Measured when the list opens. The field does not move while it has focus.
-                // Window coordinates run bottom-up, so the page's top is its maxY.
-                let page = pageAnchor.frame ?? .zero
-                let field = model.fieldAnchor.frame ?? CGRect(x: page.midX - 160, y: page.maxY, width: 320, height: 0)
-                // Exactly as wide as the field, hanging from its bottom edge.
-                let width = min(field.width, max(0, page.width - 2 * Self.margin))
-                let x = min(max(field.minX - page.minX, Self.margin), page.width - Self.margin - width)
-                let y = page.maxY - field.minY + Self.offset
-                let limit = max(120, page.height - bottomInset - y - Self.margin)
-                SearchSuggestionList(
-                    items: visible,
-                    typed: model.isSuggesting ? model.text.trimmingCharacters(in: .whitespacesAndNewlines) : "",
-                    selection: model.selection, artworkLoader: artworkLoader,
-                    onSelect: { model.select($0, actions: actions) },
-                    onRemove: { model.remove(recent: $0, actions: actions) }
-                )
-                .frame(width: width, height: SearchSuggestionList.height(for: visible, limit: limit))
-                .background { SearchDropdownRegion().allowsHitTesting(false) }
-                .offset(x: x, y: y)
+                GeometryReader { geometry in
+                    if let fieldInPage {
+                        let page = geometry.size
+                        let width = min(fieldInPage.width, max(0, page.width - 2 * Self.margin))
+                        let x = min(max(fieldInPage.minX, Self.margin), page.width - Self.margin - width)
+                        let y = fieldInPage.maxY + Self.offset
+                        let limit = max(120, page.height - bottomInset - y - Self.margin)
+                        SearchSuggestionList(
+                            items: visible,
+                            typed: model.isSuggesting ? model.text.trimmingCharacters(in: .whitespacesAndNewlines) : "",
+                            selection: model.selection, artworkLoader: artworkLoader,
+                            onSelect: { model.select($0, actions: actions) },
+                            onRemove: { model.remove(recent: $0, actions: actions) }
+                        )
+                        .frame(width: width, height: SearchSuggestionList.height(for: visible, limit: limit))
+                        .background { SearchDropdownRegion().allowsHitTesting(false) }
+                        .offset(x: x, y: y)
+                    }
+                }
+                .onAppear(perform: alignWithField)
+                // AppKit lays out the native toolbar separately from the page during a queue toggle.
+                .onReceive(NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification)
+                    .filter { note in
+                        guard let view = note.object as? NSView else { return false }
+                        return model.fieldAnchor.view?.isDescendant(of: view) == true
+                            || pageAnchor.view?.isDescendant(of: view) == true
+                    }
+                    .debounce(for: .zero, scheduler: RunLoop.main)
+                ) { _ in alignWithField() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func alignWithField() {
+        guard let page = pageAnchor.frame, let field = model.fieldAnchor.frame else { return }
+        let rect = CGRect(x: field.minX - page.minX, y: page.maxY - field.maxY,
+                          width: field.width, height: field.height)
+        if fieldInPage != rect { fieldInPage = rect }
     }
 }
 

@@ -133,6 +133,7 @@ test-focus:
 
 # Suggestion regression opens a temporary window and requires a macOS GUI session.
 SRC_search_suggestions := $(filter-out tests/SearchFocusTests.swift,$(SRC_focus)) \
+	SoundClaude/SoundClaude/App/QueueSplitView.swift \
 	tests/SearchSuggestionTests.swift
 test-search-suggestions:
 	@mkdir -p /tmp/soundclaude-tests
@@ -336,6 +337,8 @@ test-piston-rendering:
 
 # Layout regression uses AppKit hosting and requires a macOS GUI session.
 SRC_sidebar_resize := \
+	SoundClaude/SoundClaude/App/QueuePanel.swift \
+	SoundClaude/SoundClaude/App/QueueSplitView.swift \
 	SoundClaude/SoundClaude/App/NonCollapsingSidebar.swift \
 	tests/SidebarResizeTests.swift
 test-sidebar-resize:
@@ -513,6 +516,7 @@ test-memory-cache-inspection:
 # Queue visibility must update the footer without reevaluating pages (requires GUI).
 .PHONY: test-queue-presentation
 SRC_queue_presentation := \
+	SoundClaude/SoundClaude/App/QueueSplitView.swift \
 	SoundClaude/SoundClaude/App/QueuePanel.swift \
 	SoundClaude/SoundClaude/App/ContentHover.swift \
 	tests/QueuePresentationTests.swift
