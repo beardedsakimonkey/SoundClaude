@@ -662,13 +662,17 @@ struct SignedInView: View {
             )
         case .search:
             SearchView {
-                SearchDiscover(model: model) { playlist in
-                    if playlist.isStation {
-                        showStation(playlist.urn, seedArtistName: playlist.title)
-                    } else {
-                        showPlaylist(playlist)
-                    }
-                }
+                SearchDiscover(
+                    model: model,
+                    onSelectPlaylist: { playlist in
+                        if playlist.isStation {
+                            showStation(playlist.urn, seedArtistName: playlist.title)
+                        } else {
+                            showPlaylist(playlist)
+                        }
+                    },
+                    onSelectArtist: showArtist
+                )
             }
         case .history:
             HistoryView(

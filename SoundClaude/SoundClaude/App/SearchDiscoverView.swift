@@ -5,6 +5,7 @@ struct SearchDiscover: View {
     let model: AppModel
     /// Stations arrive here as playlists; `isStation` tells them apart.
     let onSelectPlaylist: (SoundCloudPlaylist) -> Void
+    let onSelectArtist: (SoundCloudUser) -> Void
 
     @State private var selections: [SoundCloudSelection]?
     @State private var hasFailed = false
@@ -27,9 +28,14 @@ struct SearchDiscover: View {
     private let prefetchEnabled = true
     #endif
 
-    init(model: AppModel, onSelectPlaylist: @escaping (SoundCloudPlaylist) -> Void) {
+    init(
+        model: AppModel,
+        onSelectPlaylist: @escaping (SoundCloudPlaylist) -> Void,
+        onSelectArtist: @escaping (SoundCloudUser) -> Void
+    ) {
         self.model = model
         self.onSelectPlaylist = onSelectPlaylist
+        self.onSelectArtist = onSelectArtist
         // Show a revisited page without waiting a frame for load().
         _selections = State(initialValue: model.cachedDiscoverSelections())
     }
@@ -73,7 +79,8 @@ struct SearchDiscover: View {
                             ForEach(selection.items) { item in
                                 SearchPlaylistCard(
                                     playlist: item.playlist, shortTitle: item.shortTitle,
-                                    summary: item.summary, artworkLoader: model.artworkLoader
+                                    summary: item.summary, artworkLoader: model.artworkLoader,
+                                    onSelectArtist: onSelectArtist
                                 ) {
                                     onSelectPlaylist(item.playlist)
                                 }
