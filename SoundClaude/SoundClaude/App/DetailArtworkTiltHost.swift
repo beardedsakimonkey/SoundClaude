@@ -103,8 +103,12 @@ final class DetailArtworkTiltView: NSView {
     var isTilting = false {
         didSet {
             guard isTilting != oldValue else { return }
-            if isTilting { readPointer() }
-            startAnimating()
+            if isTilting {
+                cancelSettle()
+                readPointer()
+            } else {
+                beginSettle()
+            }
         }
     }
 
@@ -118,6 +122,35 @@ final class DetailArtworkTiltView: NSView {
     private var velocity = CGPoint.zero
     private var displayLink: CADisplayLink?
     private var lastGlassUpdate: CFTimeInterval = 0
+    private var settle: Settle?
+
+    /// The return to rest after hover ends, precomputed and played by Core Animation.
+    ///
+    /// Once the pointer leaves the artwork its moves reach the page again, whose hover handling
+    /// competes with a display link for the main thread. A keyframe animation keeps the layer
+    /// moving in the render server; the display link only walks the glass along the same curve.
+    private struct Settle {
+        static let key = "settle"
+        static let sampleRate = 120.0
+
+        let start: CFTimeInterval
+        // The lean at each sample from the moment hover ended; at least two.
+        let leans: [CGPoint]
+
+        var duration: CFTimeInterval { Double(leans.count - 1) / Self.sampleRate }
+
+        // The lean between samples, and the velocity across them.
+        func state(at time: CFTimeInterval) -> (lean: CGPoint, velocity: CGPoint) {
+            let position = min(max((time - start) * Self.sampleRate, 0), Double(leans.count - 1))
+            let index = min(Int(position), leans.count - 2)
+            let fraction = position - Double(index)
+            let (a, b) = (leans[index], leans[index + 1])
+            return (
+                CGPoint(x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction),
+                CGPoint(x: (b.x - a.x) * Self.sampleRate, y: (b.y - a.y) * Self.sampleRate)
+            )
+        }
+    }
 
     init(artworkSize: CGFloat) {
         self.artworkSize = artworkSize
@@ -185,7 +218,10 @@ final class DetailArtworkTiltView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window == nil { stopAnimating() }
+        if window == nil {
+            cancelSettle()
+            stopAnimating()
+        }
     }
 
     // Hover can begin before the first move event arrives here.
@@ -218,25 +254,27 @@ final class DetailArtworkTiltView: NSView {
     }
 
     @objc private func step(_ link: CADisplayLink) {
-        let spring = isTilting ? DetailArtworkTiltMotion.tracking : DetailArtworkTiltMotion.settling
-        let frequency = 2 * Double.pi / spring.response
-        let stiffness = frequency * frequency
-        let damping = 2 * spring.dampingFraction * frequency
-        let target = target
-
-        // Small fixed steps keep the spring stable if a frame arrives late.
-        var remaining = min(link.targetTimestamp - link.timestamp, 1.0 / 20)
-        while remaining > 0 {
-            let dt = min(remaining, 1.0 / 240)
-            velocity.x += (stiffness * (target.x - lean.x) - damping * velocity.x) * dt
-            velocity.y += (stiffness * (target.y - lean.y) - damping * velocity.y) * dt
-            lean.x += velocity.x * dt
-            lean.y += velocity.y * dt
-            remaining -= dt
+        if let settle {
+            // The layer is already animating; only the glass follows from here.
+            (lean, velocity) = settle.state(at: link.targetTimestamp)
+            let isSettled = link.targetTimestamp >= settle.start + settle.duration
+            if isSettled {
+                // The animation has removed itself, leaving the layer at rest.
+                self.settle = nil
+                stopAnimating()
+            }
+            updateGlass(at: link.timestamp, isSettled: isSettled)
+            return
         }
 
-        let isSettled = hypot(target.x - lean.x, target.y - lean.y) < 0.001
-            && hypot(velocity.x, velocity.y) < 0.01
+        // Outside a settle the spring only tracks the pointer, or snaps a lean too small to settle.
+        let target = target
+        Self.advance(
+            &lean, &velocity, toward: target, by: min(link.targetTimestamp - link.timestamp, 1.0 / 20),
+            spring: DetailArtworkTiltMotion.tracking
+        )
+
+        let isSettled = Self.isSettled(lean, velocity, at: target)
         if isSettled {
             lean = target
             velocity = .zero
@@ -247,8 +285,81 @@ final class DetailArtworkTiltView: NSView {
         updateGlass(at: link.timestamp, isSettled: isSettled)
     }
 
-    // Radians the artwork is turned by at the current lean.
-    private var leanAngle: Double {
+    private static func advance(
+        _ lean: inout CGPoint, _ velocity: inout CGPoint, toward target: CGPoint,
+        by duration: CFTimeInterval, spring: DetailArtworkTiltMotion.Spring
+    ) {
+        let frequency = 2 * Double.pi / spring.response
+        let stiffness = frequency * frequency
+        let damping = 2 * spring.dampingFraction * frequency
+
+        // Small fixed steps keep the spring stable if a frame arrives late.
+        var remaining = duration
+        while remaining > 0 {
+            let dt = min(remaining, 1.0 / 240)
+            velocity.x += (stiffness * (target.x - lean.x) - damping * velocity.x) * dt
+            velocity.y += (stiffness * (target.y - lean.y) - damping * velocity.y) * dt
+            lean.x += velocity.x * dt
+            lean.y += velocity.y * dt
+            remaining -= dt
+        }
+    }
+
+    private static func isSettled(_ lean: CGPoint, _ velocity: CGPoint, at target: CGPoint) -> Bool {
+        hypot(target.x - lean.x, target.y - lean.y) < 0.001 && hypot(velocity.x, velocity.y) < 0.01
+    }
+
+    private func beginSettle() {
+        guard window != nil, let layer, let hostLayer = host.layer, !Self.isSettled(lean, velocity, at: .zero) else {
+            startAnimating()
+            return
+        }
+
+        var leans = [lean]
+        var sampleLean = lean
+        var sampleVelocity = velocity
+        // Capped so a runaway spring can't build an endless animation.
+        repeat {
+            Self.advance(
+                &sampleLean, &sampleVelocity, toward: .zero, by: 1 / Settle.sampleRate,
+                spring: DetailArtworkTiltMotion.settling
+            )
+            leans.append(sampleLean)
+        } while !Self.isSettled(sampleLean, sampleVelocity, at: .zero) && leans.count < Int(Settle.sampleRate * 3)
+        leans[leans.count - 1] = .zero
+
+        let center = CGPoint(x: hostLayer.frame.midX, y: hostLayer.frame.midY)
+        let start = CACurrentMediaTime()
+        let settle = Settle(start: start, leans: leans)
+
+        let animation = CAKeyframeAnimation(keyPath: "sublayerTransform")
+        animation.values = leans.map { NSValue(caTransform3D: leanTransform(lean: $0, around: center)) }
+        animation.calculationMode = .linear
+        animation.duration = settle.duration
+        animation.beginTime = start
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.sublayerTransform = CATransform3DIdentity
+        layer.add(animation, forKey: Settle.key)
+        CATransaction.commit()
+
+        self.settle = settle
+        startAnimating()
+    }
+
+    // Picks the lean up from wherever the settle has reached, so hover can resume mid-way.
+    private func cancelSettle() {
+        guard let settle else { return }
+        self.settle = nil
+        (lean, velocity) = settle.state(at: CACurrentMediaTime())
+        layer?.removeAnimation(forKey: Settle.key)
+        applyLean()
+    }
+
+    // Radians the artwork is turned by at a lean.
+    private func leanAngle(_ lean: CGPoint) -> Double {
         tiltAngle * min(hypot(lean.x, lean.y), 1) * .pi / 180
     }
 
@@ -258,27 +369,31 @@ final class DetailArtworkTiltView: NSView {
         guard isSettled || timestamp - lastGlassUpdate > 1.0 / 60 - 0.002 else { return }
         lastGlassUpdate = timestamp
         let distance = hypot(lean.x, lean.y)
+        let angle = leanAngle(lean)
         let normal = distance > 0
-            ? CGSize(width: sin(leanAngle) * lean.x / distance, height: sin(leanAngle) * lean.y / distance)
+            ? CGSize(width: sin(angle) * lean.x / distance, height: sin(angle) * lean.y / distance)
             : .zero
         if glassTilt.normal != normal { glassTilt.normal = normal }
     }
 
     private func applyLean() {
-        guard let layer, let hostLayer = host.layer else { return }
+        // A settle animates toward rest, which is already the layer's own value.
+        guard settle == nil, let layer, let hostLayer = host.layer else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.sublayerTransform = leanTransform(around: CGPoint(x: hostLayer.frame.midX, y: hostLayer.frame.midY))
+        layer.sublayerTransform = leanTransform(
+            lean: lean, around: CGPoint(x: hostLayer.frame.midX, y: hostLayer.frame.midY)
+        )
         CATransaction.commit()
     }
 
-    private func leanTransform(around center: CGPoint) -> CATransform3D {
+    private func leanTransform(lean: CGPoint, around center: CGPoint) -> CATransform3D {
         let distance = hypot(lean.x, lean.y)
         guard distance > 0 else { return CATransform3DIdentity }
         // The side under the pointer recedes: turn about the in-plane axis square to the lean.
         var transform = CATransform3DMakeTranslation(-center.x, -center.y, 0)
         transform = CATransform3DConcat(
-            transform, CATransform3DMakeRotation(leanAngle, -lean.y / distance, lean.x / distance, 0)
+            transform, CATransform3DMakeRotation(leanAngle(lean), -lean.y / distance, lean.x / distance, 0)
         )
         var perspective = CATransform3DIdentity
         perspective.m34 = -1 / (artworkSize * DetailArtworkTiltMotion.viewingDistance)
