@@ -363,6 +363,11 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
         }
     }
 
+    // Playback steps past copy-protected tracks, so a collection of only those cannot start.
+    private var hasPlayableTrack: Bool {
+        collection.tracks.contains { $0.access != .protected }
+    }
+
     private func playbackControls(
         currentTrack: SoundCloudTrack?,
         displayedTrack: SoundCloudTrack?,
@@ -374,7 +379,7 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
                 playback: model.playback,
                 trackURN: displayedTrack?.urn,
                 isStarting: currentTrack == nil,
-                isEnabled: currentTrack != nil || collection.tracks.contains { $0.access != .protected },
+                isEnabled: currentTrack != nil || hasPlayableTrack,
                 iconOnly: iconOnly, subject: collection.subject
             ) {
                 play(currentTrack: currentTrack)
@@ -409,7 +414,7 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
         }
         .contentHelp(title)
         .accessibilityLabel(title)
-        .disabled(currentTrack == nil && collection.tracks.isEmpty)
+        .disabled(currentTrack == nil && !hasPlayableTrack)
         .detailSwapSlot(id: backward ? "previous" : "next", trackURN: displayedTrack?.urn, isCollection: true)
     }
 
@@ -430,7 +435,7 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
         .font(.title3.weight(.semibold))
         .buttonStyle(TrackActionButtonStyle(fill: .clear, hoverForeground: .green))
         .contentHelp("Shuffle this \(collection.subject)")
-        .disabled(collection.tracks.isEmpty)
+        .disabled(!hasPlayableTrack)
         .detailSwapSlot(id: "shuffle", trackURN: trackURN, isCollection: true)
     }
 
