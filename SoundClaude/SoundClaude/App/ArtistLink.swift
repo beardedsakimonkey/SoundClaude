@@ -84,6 +84,7 @@ private struct ArtistContextMenu: ViewModifier {
             Button("Start station", systemImage: "dot.radiowaves.left.and.right") {
                 openArtistStation(artist)
             }
+            .labelStyle(.titleAndIcon)
             .keyboardShortcut(nil)
         }
     }

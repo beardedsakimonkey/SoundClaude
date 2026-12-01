@@ -564,6 +564,7 @@ struct ArtistDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .modifier(RelatedArtistHover(artist: user))
+                    .artistContextMenu(artist: user)
                     .contentHelp("View artist: \(user.username)")
                 }
             }
