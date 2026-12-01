@@ -9,7 +9,7 @@ enum DetailArtworkTiltMotion {
 
     // Fast and critically damped, so the lean stays with the pointer and only the entry is eased.
     static let tracking = Spring(response: 0.15, dampingFraction: 1)
-    static let settling = Spring(response: 0.35 * 1.5, dampingFraction: 0.75)
+    static let settling = Spring(response: 1, dampingFraction: 0.75)
 
     struct Spring {
         let response: Double
