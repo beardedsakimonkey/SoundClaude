@@ -55,6 +55,9 @@ final class RememberedScrollPosition {
     /// Whether the page's description is showing in full. Kept here so it returns
     /// with the scroll offset, which depends on the description's height.
     var isDescriptionExpanded = false
+    /// Playlist cards showing more than their first tracks, by playlist URN. Kept for
+    /// the same reason as `isDescriptionExpanded`.
+    var expandedPlaylistURNs: Set<String> = []
 }
 
 extension EnvironmentValues {

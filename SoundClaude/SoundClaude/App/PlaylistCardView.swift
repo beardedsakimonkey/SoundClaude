@@ -8,12 +8,18 @@ struct PlaylistCardView: View {
     let onSelectTrack: (SoundCloudTrack) -> Void
     let onSelectArtist: (SoundCloudUser) -> Void
 
-    @State private var isExpanded = false
+    @Environment(\.rememberedScrollPosition) private var pageState
+    /// Set on toggle. Until then the page's remembered value applies, so going
+    /// back to a page shows the card as it was left.
+    @State private var toggledExpansion: Bool?
     @State private var isHoveringTrackToggle = false
     @State private var selectedTrackURN: String?
     @State private var animatesIconChange = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var isExpanded: Bool {
+        toggledExpansion ?? pageState?.expandedPlaylistURNs.contains(playlist.urn) ?? false
+    }
     private var cardState: PlaylistCardState { playlists.cardState(for: playlist.urn) }
     private var contents: PlaylistContents? { cardState.contents }
     private var displayedPlaylist: SoundCloudPlaylist { contents?.playlist ?? playlist }
@@ -48,6 +54,8 @@ struct PlaylistCardView: View {
         }
         .task(id: playlist.urn) {
             await playlists.loadPreview(playlist)
+            // A card restored expanded shows every track, which the preview may not hold.
+            if isExpanded { await playlists.loadPlaylist(playlist) }
         }
         #if DEBUG
         .debugViewUpdates("PlaylistCardView")
@@ -186,8 +194,14 @@ struct PlaylistCardView: View {
         if isExpanded || hasMoreTracks {
             Button(isExpanded ? "View fewer tracks" : moreTracksLabel) {
                 guard hasLoadedTracks else { return }
-                isExpanded.toggle()
-                if isExpanded { Task { await playlists.loadPlaylist(playlist) } }
+                let expands = !isExpanded
+                toggledExpansion = expands
+                if expands {
+                    pageState?.expandedPlaylistURNs.insert(playlist.urn)
+                    Task { await playlists.loadPlaylist(playlist) }
+                } else {
+                    pageState?.expandedPlaylistURNs.remove(playlist.urn)
+                }
             }
             .buttonStyle(.plain)
             .foregroundStyle(isHoveringTrackToggle ? Color.primary : Color.secondary)
