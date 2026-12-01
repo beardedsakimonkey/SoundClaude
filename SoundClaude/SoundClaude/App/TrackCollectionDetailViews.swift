@@ -3,7 +3,9 @@ import SwiftUI
 enum DetailBackdropSource: Equatable {
     case track(artworkURL: URL?)
     // Resolved in the backdrop's body so playback changes do not invalidate the page.
-    case collection(TrackQueue.Source, seedTrack: SoundCloudTrack?, firstTrack: SoundCloudTrack?)
+    case collection(
+        TrackQueue.Source, seedTrack: SoundCloudTrack?, firstTrack: SoundCloudTrack?, artworkURL: URL?
+    )
 }
 
 struct DetailBackdropPreferenceKey: PreferenceKey {
@@ -24,10 +26,10 @@ struct DetailBackdrop: View {
         switch source {
         case let .track(artworkURL):
             artworkURL
-        case let .collection(source, seedTrack, firstTrack):
-            TrackCollection.displayedTrack(
-                source: source, seedTrack: seedTrack, firstTrack: firstTrack, in: model
-            )?.displayArtworkURL
+        case let .collection(source, seedTrack, firstTrack, artworkURL):
+            TrackCollection.displayedArtworkURL(
+                source: source, seedTrack: seedTrack, firstTrack: firstTrack, artworkURL: artworkURL, in: model
+            )
         }
     }
 
@@ -155,6 +157,8 @@ struct TrackCollection: Equatable {
     let tracks: [SoundCloudTrack]
     var nextPageURL: URL? = nil
     var seedTrack: SoundCloudTrack? = nil
+    // The collection's own cover, shown until one of its tracks is playing.
+    var artworkURL: URL? = nil
 
     var source: TrackQueue.Source { kind == .playlist ? .playlist(urn) : .station(urn) }
     var subject: String { kind == .playlist ? "playlist" : "station" }
@@ -185,8 +189,30 @@ struct TrackCollection: Equatable {
         return firstTrack ?? seedTrack
     }
 
+    @MainActor func showsCollectionArtwork(in model: AppModel) -> Bool {
+        Self.showsCollectionArtwork(source: source, artworkURL: artworkURL, in: model)
+    }
+
+    @MainActor static func showsCollectionArtwork(
+        source: TrackQueue.Source, artworkURL: URL?, in model: AppModel
+    ) -> Bool {
+        artworkURL != nil && (model.queue.source != source || model.playback.currentTrack == nil)
+    }
+
+    @MainActor static func displayedArtworkURL(
+        source: TrackQueue.Source,
+        seedTrack: SoundCloudTrack?,
+        firstTrack: SoundCloudTrack?,
+        artworkURL: URL?,
+        in model: AppModel
+    ) -> URL? {
+        if showsCollectionArtwork(source: source, artworkURL: artworkURL, in: model) { return artworkURL }
+        return displayedTrack(source: source, seedTrack: seedTrack, firstTrack: firstTrack, in: model)?
+            .displayArtworkURL
+    }
+
     var backdropSource: DetailBackdropSource {
-        .collection(source, seedTrack: seedTrack, firstTrack: tracks.first)
+        .collection(source, seedTrack: seedTrack, firstTrack: tracks.first, artworkURL: artworkURL)
     }
 
     func queue(leadingTrack: SoundCloudTrack? = nil) -> TrackQueue {
@@ -204,6 +230,8 @@ private struct TrackCollectionArtwork: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let track: SoundCloudTrack?
+    // Overrides the track's artwork with the collection's cover.
+    let collectionArtworkURL: URL?
     let title: String
     let model: AppModel
     let onRemoveFromPlaylist: ((SoundCloudTrack) -> Void)?
@@ -211,12 +239,16 @@ private struct TrackCollectionArtwork: View {
 
     @State private var isShowingArtwork = false
 
+    private var artworkURL: URL? { collectionArtworkURL ?? track?.displayArtworkURL }
+    // Switching from the collection's cover to its playing track animates like a track change.
+    private var artworkID: String? { collectionArtworkURL != nil ? "collection" : track?.urn }
+
     var body: some View {
         artwork
             .sheet(isPresented: $isShowingArtwork) {
                 FullSizeArtworkView(
                     title: title,
-                    artworkURL: track?.displayArtworkURL,
+                    artworkURL: artworkURL,
                     loader: model.artworkLoader
                 )
             }
@@ -225,7 +257,7 @@ private struct TrackCollectionArtwork: View {
     private var artwork: some View {
         ZStack {
             DetailArtworkView(
-                artworkURL: track?.displayArtworkURL,
+                artworkURL: artworkURL,
                 title: title,
                 loader: model.artworkLoader,
                 size: artworkSize,
@@ -237,10 +269,10 @@ private struct TrackCollectionArtwork: View {
                 isUpdatingPlaylist: isUpdatingPlaylist,
                 onShowArtwork: { isShowingArtwork = true }
             )
-            .id(track?.urn)
+            .id(artworkID)
             .transition(DetailArtworkTransition(playback: model.playback, reduceMotion: reduceMotion))
         }
-        .modifier(DetailArtworkTrackAnimation(trackURN: track?.urn))
+        .modifier(DetailArtworkTrackAnimation(trackURN: artworkID))
         .modifier(DetailArtworkRotation(
             artworkSize: artworkSize,
             isShowingArtwork: isShowingArtwork,
@@ -268,11 +300,13 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
     var body: some View {
         let currentTrack = collection.currentTrack(in: model)
         let displayedTrack = collection.displayedTrack(in: model)
-        let artworkTitle = displayedTrack?.title ?? collection.title
+        let collectionArtworkURL = collection.showsCollectionArtwork(in: model) ? collection.artworkURL : nil
+        let artworkTitle = collectionArtworkURL == nil ? displayedTrack?.title ?? collection.title : collection.title
 
         HStack(alignment: .top, spacing: 24) {
             TrackCollectionArtwork(
                 track: displayedTrack,
+                collectionArtworkURL: collectionArtworkURL,
                 title: artworkTitle,
                 model: model,
                 onRemoveFromPlaylist: onRemoveFromPlaylist,
