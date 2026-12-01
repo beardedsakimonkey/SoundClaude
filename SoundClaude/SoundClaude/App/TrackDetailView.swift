@@ -140,6 +140,15 @@ struct TrackDetailView: View {
                         }
                         .modifier(FadeInOnAppear())
                         .id(track.urn)
+                    } else if let release = details.release {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Details")
+                                .font(.sectionHeading)
+                                .opacity(0.96)
+                            ReleaseInfoGrid(release: release)
+                        }
+                        .modifier(FadeInOnAppear())
+                        .id(track.urn)
                     }
 
                     let genre = nonempty(details.genre)
@@ -768,5 +777,40 @@ private struct TrackDetailRepostButton: View {
         } else {
             Image(systemName: "arrow.2.squarepath")
         }
+    }
+}
+
+private struct ReleaseInfoGrid: View {
+    let release: SoundCloudReleaseInfo
+
+    private var rows: [(String, String)] {
+        [
+            ("Record Label", release.label),
+            // Release dates are UTC midnight; format in UTC so they don't slip a day.
+            ("Release Date", release.releaseDate.map {
+                $0.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: .gmt))
+            }),
+            ("P Line", release.pLine),
+            ("C Line", release.cLine),
+        ].compactMap { label, value in value.map { (label, $0) } }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(rows, id: \.0) { label, value in
+                Text("\(Text("\(label):").fontWeight(.semibold).foregroundStyle(.secondary)) \(Text(styledValue(value)))")
+                    .opacity(0.9)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    private func styledValue(_ value: String) -> AttributedString {
+        var text = AttributedString(value)
+        let characters = text.characters
+        for index in characters.indices where characters[index] == "℗" || characters[index] == "©" {
+            text[index..<characters.index(after: index)].font = .custom("HelveticaNeue", size: NSFont.systemFontSize, relativeTo: .body)
+        }
+        return text
     }
 }

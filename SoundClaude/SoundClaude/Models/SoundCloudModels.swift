@@ -454,6 +454,29 @@ struct SoundCloudTrackDetails: Sendable, Equatable {
     let playbackCount: Int?
     let favoritingsCount: Int?
     var commentCount: Int?
+    var release: SoundCloudReleaseInfo?
+}
+
+/// Distributor metadata the website lists in place of a missing description.
+struct SoundCloudReleaseInfo: Sendable, Equatable {
+    let label: String?
+    let releaseDate: Date?
+    let pLine: String?
+    let cLine: String?
+
+    init?(label: String?, releaseDate: String?, pLine: String?, cLine: String?) {
+        func nonempty(_ value: String?) -> String? {
+            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed?.isEmpty == false ? trimmed : nil
+        }
+        self.label = nonempty(label)
+        self.releaseDate = releaseDate.flatMap { try? Date($0, strategy: .iso8601) }
+        self.pLine = nonempty(pLine)
+        self.cLine = nonempty(cLine)
+        if self.label == nil, self.releaseDate == nil, self.pLine == nil, self.cLine == nil {
+            return nil
+        }
+    }
 }
 
 struct SoundCloudComment: Decodable, Identifiable, Sendable {
@@ -1068,6 +1091,19 @@ struct RawTrack: WrappableItem {
     let commentCount: Int?
     let stationURN: String?
     let media: Media?
+    let labelName: String?
+    let releaseDate: String?
+    let publisherMetadata: PublisherMetadata?
+
+    struct PublisherMetadata: Decodable {
+        let pLine: String?
+        let cLine: String?
+
+        enum CodingKeys: String, CodingKey {
+            case pLine = "p_line_for_display"
+            case cLine = "c_line_for_display"
+        }
+    }
 
     struct Media: Decodable {
         struct Transcoding: Decodable {
@@ -1108,6 +1144,9 @@ struct RawTrack: WrappableItem {
         case commentCount = "comment_count"
         case stationURN = "station_urn"
         case media
+        case labelName = "label_name"
+        case releaseDate = "release_date"
+        case publisherMetadata = "publisher_metadata"
     }
 
     func normalized() -> SoundCloudTrack? {
@@ -1149,7 +1188,13 @@ struct RawTrack: WrappableItem {
             createdAt: createdAt,
             playbackCount: playbackCount,
             favoritingsCount: favoritingsCount,
-            commentCount: commentCount
+            commentCount: commentCount,
+            release: SoundCloudReleaseInfo(
+                label: labelName,
+                releaseDate: releaseDate,
+                pLine: publisherMetadata?.pLine,
+                cLine: publisherMetadata?.cLine
+            )
         )
     }
 
