@@ -177,9 +177,22 @@ struct PlayerArtworkGlass: ViewModifier, Animatable {
             }
         }
         .padding(-slabPadding)
-        .modifier(PlayerArtworkGlassShadow(
-            isEnabled: castsShadow, radius: shadowRadius, offsetY: shadowOffsetY
-        ))
+        // Cast from the face's outline rather than the shader's output, so the shadows don't
+        // re-render whenever the glass does, as on every frame of a pointer tilt.
+        .background {
+            if castsShadow {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(.black)
+                    .shadow(color: .black.opacity(0.14), radius: 1, x: 0, y: 1)
+                    .shadow(color: .black.opacity(0.16), radius: shadowRadius, x: 0, y: shadowOffsetY)
+                    // Keep only the shadow, so translucent artwork doesn't show the fill.
+                    .mask {
+                        OutsideRoundedRect(cornerRadius: cornerRadius, bleed: shadowRadius * 3 + shadowOffsetY + 4)
+                            .fill(style: FillStyle(eoFill: true))
+                    }
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     nonisolated private static func shader(
@@ -215,19 +228,15 @@ struct PlayerArtworkGlass: ViewModifier, Animatable {
     }
 }
 
-private struct PlayerArtworkGlassShadow: ViewModifier {
-    let isEnabled: Bool
-    let radius: CGFloat
-    let offsetY: CGFloat
+/// Everything within `bleed` of the rect except the rounded rect itself.
+private struct OutsideRoundedRect: Shape {
+    let cornerRadius: CGFloat
+    let bleed: CGFloat
 
-    func body(content: Content) -> some View {
-        if isEnabled {
-            content
-                .shadow(color: .black.opacity(0.14), radius: 1, x: 0, y: 1)
-                .shadow(color: .black.opacity(0.16), radius: radius, x: 0, y: offsetY)
-        } else {
-            content
-        }
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect.insetBy(dx: -bleed, dy: -bleed))
+        path.addPath(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: rect))
+        return path
     }
 }
 
