@@ -589,7 +589,7 @@ struct SearchPlaylistCard: View {
             .contentHelp("\(help): \(title)")
             .accessibilityLabel("\(help): \(title), \(subtitle)")
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Button(action: onSelect) {
                     Text(title)
                         .font(.headline)
@@ -602,7 +602,7 @@ struct SearchPlaylistCard: View {
                 .accessibilityLabel("\(help): \(title)")
 
                 subtitleView
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
