@@ -958,7 +958,9 @@ struct DetailArtworkView: View {
             cornerRadius: cornerRadius,
             rotation: rotation,
             slabThickness: displayedSlabThickness,
-            size: CGSize(width: size, height: size)
+            size: CGSize(width: size, height: size),
+            // The reflection re-renders on every tilt frame; skip what its blur hides.
+            castsShadow: reflectionBlurRadius == nil
         ))
         .modifier(DetailArtworkReflectionBlur(
             radius: reflectionBlurRadius,
@@ -976,7 +978,12 @@ struct DetailArtworkView: View {
                 ? DetailArtworkMotion.rotationIn : DetailArtworkMotion.rotationOut),
             value: rotation
         )
-        .environment(\.playerArtworkGlassParameters, glassParameters)
+        .environment(\.playerArtworkGlassParameters, {
+            var parameters = glassParameters
+            // The blur hides the bevel's bend, which costs three extra samples per edge pixel.
+            if reflectionBlurRadius != nil { parameters.refractionStrength = 0 }
+            return parameters
+        }())
     }
 
     #if DEBUG

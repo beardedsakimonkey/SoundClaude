@@ -95,6 +95,8 @@ struct PlayerArtworkGlass: ViewModifier, Animatable {
     var size: CGSize? = nil
     var shadowRadius: CGFloat = 6
     var shadowOffsetY: CGFloat = 3
+    // Off where the shadows wouldn't show, such as under a blurred reflection.
+    var castsShadow = true
 
     var animatableData: Double {
         get { rotation }
@@ -175,8 +177,9 @@ struct PlayerArtworkGlass: ViewModifier, Animatable {
             }
         }
         .padding(-slabPadding)
-        .shadow(color: .black.opacity(0.14), radius: 1, x: 0, y: 1)
-        .shadow(color: .black.opacity(0.16), radius: shadowRadius, x: 0, y: shadowOffsetY)
+        .modifier(PlayerArtworkGlassShadow(
+            isEnabled: castsShadow, radius: shadowRadius, offsetY: shadowOffsetY
+        ))
     }
 
     nonisolated private static func shader(
@@ -209,6 +212,22 @@ struct PlayerArtworkGlass: ViewModifier, Animatable {
             .float(parameters.sheenStrength),
             .float(parameters.sheenPosition)
         )
+    }
+}
+
+private struct PlayerArtworkGlassShadow: ViewModifier {
+    let isEnabled: Bool
+    let radius: CGFloat
+    let offsetY: CGFloat
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content
+                .shadow(color: .black.opacity(0.14), radius: 1, x: 0, y: 1)
+                .shadow(color: .black.opacity(0.16), radius: radius, x: 0, y: offsetY)
+        } else {
+            content
+        }
     }
 }
 
