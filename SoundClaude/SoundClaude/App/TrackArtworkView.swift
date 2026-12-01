@@ -23,6 +23,7 @@ struct TrackArtworkView: View {
     let showsBorder: Bool
     let animatesChanges: Bool
     let showsPlaceholderIcon: Bool
+    let placeholderSystemImage: String
     let handoff: ArtworkHandoff?
 
     @State private var image: NSImage?
@@ -37,6 +38,7 @@ struct TrackArtworkView: View {
         showsBorder: Bool = true,
         animatesChanges: Bool = false,
         showsPlaceholderIcon: Bool = true,
+        placeholderSystemImage: String = "music.note",
         handoff: ArtworkHandoff? = nil
     ) {
         self.artworkURL = artworkURL
@@ -47,6 +49,7 @@ struct TrackArtworkView: View {
         self.showsBorder = showsBorder
         self.animatesChanges = animatesChanges
         self.showsPlaceholderIcon = showsPlaceholderIcon
+        self.placeholderSystemImage = placeholderSystemImage
         self.handoff = handoff
     }
 
@@ -65,7 +68,7 @@ struct TrackArtworkView: View {
                     .zIndex(1)
                     .preference(key: ArtworkImageVisibleKey.self, value: true)
             } else if showsPlaceholderIcon {
-                Image(systemName: "music.note")
+                Image(systemName: placeholderSystemImage)
                     .font(.system(size: size * 0.4, weight: .medium))
                     .foregroundStyle(.secondary)
             }

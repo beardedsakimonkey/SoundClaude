@@ -209,6 +209,7 @@ struct SignedInView: View {
                 track: track,
                 user: user,
                 playlists: model.playlists,
+                likes: model.likes,
                 artworkLoader: model.artworkLoader
             )
         }

@@ -15,6 +15,7 @@ struct AddToPlaylistView: View {
     let track: SoundCloudTrack
     let user: SoundCloudUser
     @ObservedObject var playlists: PlaylistsController
+    let likes: LikesController
     let artworkLoader: ArtworkLoader
     @Environment(\.dismiss) private var dismiss
     /// Membership the server last confirmed.
@@ -33,46 +34,46 @@ struct AddToPlaylistView: View {
 
     var body: some View {
         let ownedPlaylists = ownedPlaylists
+        let showsLoading = ownedPlaylists.isEmpty && playlists.isLoading
         VStack(alignment: .leading, spacing: 16) {
             Text("Add to playlist").font(.title2.bold())
             trackHeader
             CountedSectionHeader(
                 title: "Playlists",
-                count: ownedPlaylists.isEmpty && playlists.isLoading ? nil : ownedPlaylists.count,
+                count: showsLoading ? nil : ownedPlaylists.count,
                 font: .headline
             )
             ScrollView {
                 LazyVStack(spacing: Self.rowSpacing) {
+                    likesRow
                     ForEach(ownedPlaylists) { playlist in
                         PlaylistToggleRow(
-                            playlist: playlist,
-                            artworkURL: playlists.artworkURL(for: playlist),
+                            title: playlist.title,
                             trackCount: playlist.trackCount
                                 ?? playlists.cache.contents[playlist.urn]?.tracks.count,
-                            artworkLoader: artworkLoader,
                             isMember: pendingMemberships[playlist.urn] ?? memberships[playlist.urn],
                             hasError: failedURNs.contains(playlist.urn)
                         ) {
                             toggle(playlist)
+                        } artwork: {
+                            PlaylistStackArtwork(
+                                artworkURL: playlists.artworkURL(for: playlist),
+                                loader: artworkLoader,
+                                size: ToggleRowMetrics.artworkSize,
+                                cornerRadius: TrackListRow.artworkCornerRadius
+                            )
                         }
                         .task(id: playlist.urn) { await playlists.loadArtwork(for: playlist) }
+                    }
+                    if showsLoading {
+                        LoadingSpinner()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.loadingHeight)
                     }
                 }
             }
             .scrollContentBackground(.hidden)
-            .frame(height: listHeight(rowCount: ownedPlaylists.count))
-            .overlay {
-                if ownedPlaylists.isEmpty {
-                    if playlists.isLoading {
-                        LoadingSpinner()
-                    } else {
-                        Text("No playlists. Create a playlist in the sidebar first.")
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding()
-                    }
-                }
-            }
+            .frame(height: listHeight(playlistCount: ownedPlaylists.count, showsLoading: showsLoading))
             if let message = errorMessage ?? playlists.errorMessage {
                 VStack(spacing: 8) {
                     Text(message)
@@ -103,12 +104,46 @@ struct AddToPlaylistView: View {
 
     private static let rowSpacing: CGFloat = 2
 
+    /// Likes is built in: it leads the list and needs no membership request.
+    private var likesRow: some View {
+        PlaylistToggleRow(
+            title: "Likes",
+            // The library count is exact only once every page has loaded.
+            trackCount: likes.canLoadMore ? nil : likes.tracks.count,
+            isMember: likes.isLiked(track),
+            hasError: false
+        ) {
+            errorMessage = nil
+            Task {
+                do {
+                    try await likes.toggleLike(track)
+                } catch is CancellationError {
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
+        } artwork: {
+            // The no-artwork cover, with a heart in place of the note.
+            TrackArtworkView(
+                artworkURL: nil,
+                loader: artworkLoader,
+                size: ToggleRowMetrics.artworkSize,
+                shape: RoundedRectangle(cornerRadius: TrackListRow.artworkCornerRadius),
+                placeholderSystemImage: "heart.fill"
+            )
+        }
+    }
+
+    private static let loadingHeight: CGFloat = 80
+
     /// Size the list from row count so short libraries shrink the sheet; long ones scroll.
-    private func listHeight(rowCount: Int) -> CGFloat {
-        guard rowCount > 0 else { return 120 }
-        let height = CGFloat(rowCount) * PlaylistToggleRow.height + CGFloat(rowCount - 1) * Self.rowSpacing
+    private func listHeight(playlistCount: Int, showsLoading: Bool) -> CGFloat {
+        // Likes is always the first row.
+        let rowCount = playlistCount + 1
+        var height = CGFloat(rowCount) * ToggleRowMetrics.height + CGFloat(rowCount - 1) * Self.rowSpacing
+        if showsLoading { height += Self.rowSpacing + Self.loadingHeight }
         // Show half of the next row as a cue that the list scrolls.
-        return min(height, 6.5 * (PlaylistToggleRow.height + Self.rowSpacing))
+        return min(height, 6.5 * (ToggleRowMetrics.height + Self.rowSpacing))
     }
 
     private var trackHeader: some View {
@@ -116,7 +151,7 @@ struct AddToPlaylistView: View {
             TrackArtworkView(
                 artworkURL: track.displayArtworkURL,
                 loader: artworkLoader,
-                size: 32
+                size: 38
             )
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -127,7 +162,7 @@ struct AddToPlaylistView: View {
                         .opacity(0.95)
                 }
                 Text(track.artist.username)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
@@ -194,41 +229,32 @@ struct AddToPlaylistView: View {
     }
 }
 
-private struct PlaylistToggleRow: View {
-    let playlist: SoundCloudPlaylist
-    let artworkURL: URL?
+private enum ToggleRowMetrics {
+    static let height: CGFloat = 52
+    static let artworkSize: CGFloat = 44
+}
+
+private struct PlaylistToggleRow<Artwork: View>: View {
+    let title: String
     let trackCount: Int?
-    let artworkLoader: ArtworkLoader
     let isMember: Bool?
     let hasError: Bool
     let action: () -> Void
-
-    static let height: CGFloat = 52
+    @ViewBuilder let artwork: () -> Artwork
 
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                PlaylistStackArtwork(
-                    artworkURL: artworkURL,
-                    loader: artworkLoader,
-                    size: 44,
-                    cornerRadius: TrackListRow.artworkCornerRadius
-                )
+                artwork()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(playlist.title)
+                    Text(title)
                         .opacity(0.95)
-                    if trackCount != nil || playlist.isPrivate {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            if let trackCountText {
-                                Text(trackCountText)
-                                if playlist.isPrivate { Text("·") }
-                            }
-                            if playlist.isPrivate { PlaylistPrivacyLabel() }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if let trackCountText {
+                        Text(trackCountText)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1)
@@ -236,7 +262,7 @@ private struct PlaylistToggleRow: View {
                 indicator
                     .frame(width: 20, height: 20)
             }
-            .frame(height: Self.height)
+            .frame(height: ToggleRowMetrics.height)
             .padding(.horizontal, 8)
             .contentShape(Rectangle())
             .background {
@@ -249,7 +275,7 @@ private struct PlaylistToggleRow: View {
         .onContentHover { isHovering = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            [playlist.title, trackCountText, playlist.isPrivate ? "Private" : nil]
+            [title, trackCountText]
                 .compactMap { $0 }
                 .joined(separator: ", ")
         )
