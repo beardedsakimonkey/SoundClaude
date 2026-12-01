@@ -245,6 +245,8 @@ struct TrackCardView: View {
             isSelected: isLiked,
             iconOnly: likes.likeCount(for: track) == nil
         ))
+        .opacity(likes.isUpdating(trackURN: track.urn) ? 0.5 : 1)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: likes.isUpdating(trackURN: track.urn))
         .contentHelp(isLiked ? "Unlike track" : "Like track")
         .accessibilityLabel(isLiked ? "Unlike track" : "Like track")
         .accessibilityValue(isLiked ? "Liked" : "Not liked")
@@ -270,6 +272,8 @@ struct TrackCardView: View {
             iconOnly: reposts.repostCount(for: track) == nil
         ))
         .disabled(reposts.isLoading)
+        .opacity(reposts.isUpdating(trackURN: track.urn) ? 0.5 : 1)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: reposts.isUpdating(trackURN: track.urn))
         .contentHelp(isReposted ? "Undo repost" : "Repost track")
         .accessibilityLabel(isReposted ? "Undo repost" : "Repost track")
         .accessibilityValue(isReposted ? "Reposted" : "Not reposted")

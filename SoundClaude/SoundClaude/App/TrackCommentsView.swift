@@ -992,6 +992,8 @@ final class TrackCommentLikes {
     private(set) var unavailableURNs: Set<String> = []
     private var pendingURNs: Set<String> = []
 
+    func isPending(_ urn: String) -> Bool { pendingURNs.contains(urn) }
+
     func markUnavailable(_ comments: [SoundCloudComment]) {
         for comment in comments where likes[comment.urn] == nil {
             unavailableURNs.insert(comment.urn)
@@ -1043,6 +1045,7 @@ private struct TrackCommentLikeButton: View {
         let state = likes.likes[comment.urn]
         let isUnavailable = likes.unavailableURNs.contains(comment.urn)
         let isLiked = state?.isLiked == true
+        let isPending = likes.isPending(comment.urn)
         let count = state?.count ?? 0
         let actionLabel = isLiked ? "Unlike comment" : "Like comment"
 
@@ -1066,6 +1069,9 @@ private struct TrackCommentLikeButton: View {
             .contentHelp(actionLabel)
             .accessibilityLabel(actionLabel)
             .accessibilityValue(count == 1 ? "1 like" : "\(count) likes")
+            // Stay enabled while pending so a second click can undo the first.
+            .opacity(isPending ? 0.5 : 1)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isPending)
 
             // Reserve the count's line so hearts align across rows. A hidden count reads 1, and
             // only its opacity animates, so a first like fades in "1" (and an unlike fades it

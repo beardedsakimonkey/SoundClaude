@@ -599,9 +599,9 @@ struct TrackCollectionLikeButton: View {
                 .frame(width: size.frame.width, height: size.frame.height)
         }
         .buttonStyle(TrackCollectionLikeButtonStyle(isLiked: isLiked, dimsWhenIdle: size == .card))
-        .opacity(isLoading ? 0.5 : 1)
+        .opacity(isLoading || isUpdating ? 0.5 : 1)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isLiked)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isLoading)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isLoading || isUpdating)
         .contentHelp(actionLabel)
         .accessibilityLabel(actionLabel)
         .accessibilityValue(isUpdating || isLoading ? "Updating" : (isLiked ? "Liked" : "Not liked"))
