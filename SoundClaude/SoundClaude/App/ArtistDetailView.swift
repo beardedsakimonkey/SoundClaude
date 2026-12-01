@@ -64,12 +64,11 @@ struct ArtistDetailView: View {
 
     private static let usernameCapHeight = NSFont.systemFont(ofSize: 36, weight: .semibold).capHeight
 
-    @State private var isFollowing: Bool?
-    @State private var isUpdatingFollow = false
+    // The follow state the loaded follower count reflects.
+    @State private var followerCountBaseline: Bool?
     @State private var isShufflingTracks = false
     @State private var shuffleErrorMessage: String?
     @State private var followErrorMessage: String?
-    @State private var followerCountAdjustment = 0
     @State private var headerImage: NSImage?
     @State private var headerImageURL: URL?
     @State private var isHeaderImageMissing = false
@@ -196,7 +195,7 @@ struct ArtistDetailView: View {
         self.onSelectStation = onSelectStation
         let cached = model.cachedArtistDetails(for: artist)
         _details = State(initialValue: cached)
-        _isFollowing = State(initialValue: model.cachedIsFollowingArtist(cached?.user ?? artist))
+        _followerCountBaseline = State(initialValue: model.cachedIsFollowingArtist(cached?.user ?? artist))
         _webProfiles = State(initialValue: model.cachedArtistWebProfiles(for: cached?.user ?? artist) ?? [])
         // Show revisited sidebar sections at once rather than fading them in again.
         _relatedArtists = State(initialValue: model.cachedRelatedArtists(for: cached?.user ?? artist) ?? [])
@@ -858,19 +857,32 @@ struct ArtistDetailView: View {
         ), loadRemainingTracks: true)
     }
 
+    private var isFollowing: Bool? {
+        model.cachedIsFollowingArtist(details?.user ?? artist)
+    }
+
+    private var followerCountAdjustment: Int {
+        guard let followerCountBaseline, let isFollowing, isFollowing != followerCountBaseline else { return 0 }
+        return isFollowing ? 1 : -1
+    }
+
     private var followControls: some View {
-        let isLoadingFollow = isUpdatingFollow || (isFollowing == nil && followErrorMessage == nil)
+        let isLoadingFollow = isFollowing == nil && followErrorMessage == nil
+        let isUpdatingFollow = model.isUpdatingFollow(details?.user ?? artist)
+        let showsSpinner = isLoadingFollow || isUpdatingFollow
 
         return Button {
-            Task { await toggleFollow() }
+            toggleFollow()
         } label: {
             Label {
                 Text(isFollowing == true ? "Unfollow" : "Follow")
+                    // Dim rather than disable, so clicks during a request still toggle.
+                    .opacity(isUpdatingFollow ? 0.5 : 1)
             } icon: {
                 Image(systemName: isFollowing == true ? "person.badge.minus" : "person.badge.plus")
-                    .opacity(isLoadingFollow ? 0 : 1)
+                    .opacity(showsSpinner ? 0 : 1)
                     .overlay {
-                        if isLoadingFollow {
+                        if showsSpinner {
                             LoadingSpinner()
                                 .controlSize(.mini)
                                 .accessibilityHidden(true)
@@ -878,41 +890,33 @@ struct ArtistDetailView: View {
                     }
             }
         }
-        .disabled(isFollowing == nil || isUpdatingFollow)
+        .disabled(isFollowing == nil)
         .contentHelp(isFollowing == true ? "Unfollow this artist" : "Follow this artist")
-        .accessibilityValue(isLoadingFollow ? "Loading follow status" : "")
+        .accessibilityValue(isLoadingFollow ? "Loading follow status" : (isUpdatingFollow ? "Updating" : ""))
     }
 
     private func loadFollowStatus() async {
         guard canFollowArtist, let user = details?.user else { return }
-        if let followed = model.cachedIsFollowingArtist(user) {
-            isFollowing = followed
-            followErrorMessage = nil
-            return
-        }
-        isFollowing = nil
         followErrorMessage = nil
         do {
             let followed = try await model.isFollowingArtist(user)
             try Task.checkCancellation()
-            isFollowing = followed
+            if followerCountBaseline == nil { followerCountBaseline = followed }
         } catch {
             guard !Task.isCancelled else { return }
             followErrorMessage = error.localizedDescription
         }
     }
 
-    private func toggleFollow() async {
-        guard let isFollowing, !isUpdatingFollow, let user = details?.user else { return }
-        isUpdatingFollow = true
+    private func toggleFollow() {
+        guard let user = details?.user else { return }
         followErrorMessage = nil
-        defer { isUpdatingFollow = false }
-        do {
-            try await model.setArtistFollowed(user, isFollowed: !isFollowing)
-            self.isFollowing = !isFollowing
-            followerCountAdjustment += isFollowing ? -1 : 1
-        } catch {
-            followErrorMessage = error.localizedDescription
+        Task {
+            do {
+                try await model.toggleArtistFollowed(user)
+            } catch {
+                followErrorMessage = error.localizedDescription
+            }
         }
     }
 

@@ -382,29 +382,27 @@ private struct NotificationFollowButton: View {
     let user: SoundCloudUser
     let model: AppModel
 
-    @State private var isFollowing: Bool?
-    @State private var isUpdating = false
     @State private var errorMessage: String?
 
-    init(user: SoundCloudUser, model: AppModel) {
-        self.user = user
-        self.model = model
-        _isFollowing = State(initialValue: model.cachedIsFollowingArtist(user))
-    }
+    private var isFollowing: Bool? { model.cachedIsFollowingArtist(user) }
 
     var body: some View {
-        let isLoading = isUpdating || (isFollowing == nil && errorMessage == nil)
+        let isLoading = isFollowing == nil && errorMessage == nil
+        let isUpdating = model.isUpdatingFollow(user)
+        let showsSpinner = isLoading || isUpdating
 
         Button {
-            Task { await toggle() }
+            toggle()
         } label: {
             Label {
                 Text(isFollowing == true ? "Following" : "Follow back")
+                    // Dim rather than disable, so clicks during a request still toggle.
+                    .opacity(isUpdating ? 0.5 : 1)
             } icon: {
                 Image(systemName: isFollowing == true ? "person.fill.checkmark" : "person.badge.plus")
-                    .opacity(isLoading ? 0 : 1)
+                    .opacity(showsSpinner ? 0 : 1)
                     .overlay {
-                        if isLoading {
+                        if showsSpinner {
                             LoadingSpinner()
                                 .controlSize(.mini)
                                 .accessibilityHidden(true)
@@ -414,9 +412,9 @@ private struct NotificationFollowButton: View {
             .labelStyle(.titleAndIcon)
         }
         .controlSize(.small)
-        .disabled(isFollowing == nil || isUpdating)
+        .disabled(isFollowing == nil)
         .contentHelp(errorMessage ?? (isFollowing == true ? "Unfollow \(user.username)" : "Follow \(user.username)"))
-        .accessibilityValue(isLoading ? "Loading follow status" : "")
+        .accessibilityValue(isLoading ? "Loading follow status" : (isUpdating ? "Updating" : ""))
         .fixedSize()
         .task { await loadStatus() }
     }
@@ -424,25 +422,21 @@ private struct NotificationFollowButton: View {
     private func loadStatus() async {
         guard isFollowing == nil else { return }
         do {
-            let followed = try await model.isFollowingArtist(user)
-            try Task.checkCancellation()
-            isFollowing = followed
+            _ = try await model.isFollowingArtist(user)
         } catch {
             guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
     }
 
-    private func toggle() async {
-        guard let isFollowing, !isUpdating else { return }
-        isUpdating = true
+    private func toggle() {
         errorMessage = nil
-        defer { isUpdating = false }
-        do {
-            try await model.setArtistFollowed(user, isFollowed: !isFollowing)
-            self.isFollowing = !isFollowing
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                try await model.toggleArtistFollowed(user)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }

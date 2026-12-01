@@ -69,7 +69,9 @@ final class AppModel {
     @ObservationIgnored private var followingTask: Task<Set<String>, Error>?
     @ObservationIgnored private var lastNotificationPoll: ContinuousClock.Instant?
     @ObservationIgnored private var followingRequestID: UUID?
-    @ObservationIgnored private var followingStatuses: [String: Bool] = [:]
+    private var followingStatuses: [String: Bool] = [:]
+    // Requested follow states shown before the server confirms them.
+    private var pendingFollows: [String: Bool] = [:]
     @ObservationIgnored private var hasStarted = false
     private(set) var queue = TrackQueue(source: .single, tracks: []) {
         didSet { updateQueueSourceObservation(from: oldValue.source) }
@@ -367,6 +369,7 @@ final class AppModel {
         followingTask = nil
         followingRequestID = nil
         followingStatuses = [:]
+        pendingFollows = [:]
         likes.clear()
         reposts.clear()
         playlists.clear()
@@ -777,7 +780,11 @@ final class AppModel {
 
     func cachedIsFollowingArtist(_ artist: SoundCloudUser) -> Bool? {
         guard let urn = artist.urn else { return nil }
-        return followingStatuses[urn]
+        return pendingFollows[urn] ?? followingStatuses[urn]
+    }
+
+    func isUpdatingFollow(_ artist: SoundCloudUser) -> Bool {
+        artist.urn.map { pendingFollows[$0] != nil } ?? false
     }
 
     func isFollowingArtist(_ artist: SoundCloudUser) async throws -> Bool {
@@ -807,17 +814,33 @@ final class AppModel {
         }
     }
 
-    func setArtistFollowed(_ artist: SoundCloudUser, isFollowed: Bool) async throws {
+    /// Clicks during a pending request flip its target; see `syncToggle`.
+    /// Does nothing until the artist's follow status is known.
+    func toggleArtistFollowed(_ artist: SoundCloudUser) async throws {
         guard let urn = artist.urn else { throw SoundCloudError.invalidData }
-        let accessToken = try await auth.validAccessToken()
+        guard let current = cachedIsFollowingArtist(artist) else { return }
+        let isSyncing = pendingFollows[urn] != nil
+        pendingFollows[urn] = !current
+        guard !isSyncing else { return }
         let requestID = followingRequestID
-        try await client.setArtistFollowed(urn: urn, isFollowed: isFollowed, accessToken: accessToken)
-        guard requestID == followingRequestID else { throw CancellationError() }
-        followingStatuses[urn] = isFollowed
-        // Refresh follower counts the next time an artist page opens. A request
-        // already in flight may predate the change, so it is not cached either.
-        artistDetailsCache.removeAll()
-        firstArtistUserPageCache.removeAll()
+        let initial = followingStatuses[urn] ?? current
+        let (confirmed, error) = await syncToggle(from: initial, target: { pendingFollows[urn] }) { isFollowed in
+            let accessToken = try await auth.validAccessToken()
+            guard requestID == followingRequestID else { throw CancellationError() }
+            try await client.setArtistFollowed(urn: urn, isFollowed: isFollowed, accessToken: accessToken)
+            guard requestID == followingRequestID else { throw CancellationError() }
+        }
+        // Signing out clears follow state, so a stale toggle ends quietly.
+        guard requestID == followingRequestID else { return }
+        if confirmed != initial {
+            followingStatuses[urn] = confirmed
+            // Refresh follower counts the next time an artist page opens. A request
+            // already in flight may predate the change, so it is not cached either.
+            artistDetailsCache.removeAll()
+            firstArtistUserPageCache.removeAll()
+        }
+        pendingFollows.removeValue(forKey: urn)
+        if let error { throw error }
     }
 
     func cachedArtistHeader(for artist: SoundCloudUser) -> CachedArtistHeader? {
