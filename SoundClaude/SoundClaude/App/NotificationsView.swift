@@ -272,8 +272,6 @@ private struct NotificationRow: View {
                 .contentHelp(content.title)
                 // The title links to the same page.
                 .accessibilityHidden(true)
-            } else if notification.kind == .follow, user.urn != nil {
-                NotificationFollowButton(user: user, model: model)
             }
         }
     }
@@ -373,70 +371,6 @@ private extension SoundCloudFeedContent {
         switch self {
         case let .track(track): .track(track)
         case let .playlist(playlist): .playlist(playlist)
-        }
-    }
-}
-
-/// Follows a new follower back, or shows that you already follow them.
-private struct NotificationFollowButton: View {
-    let user: SoundCloudUser
-    let model: AppModel
-
-    @State private var errorMessage: String?
-
-    private var isFollowing: Bool? { model.cachedIsFollowingArtist(user) }
-
-    var body: some View {
-        let isLoading = isFollowing == nil && errorMessage == nil
-        let isUpdating = model.isUpdatingFollow(user)
-        let showsSpinner = isLoading || isUpdating
-
-        Button {
-            toggle()
-        } label: {
-            Label {
-                Text(isFollowing == true ? "Following" : "Follow back")
-                    // Dim rather than disable, so clicks during a request still toggle.
-                    .opacity(isUpdating ? 0.5 : 1)
-            } icon: {
-                Image(systemName: isFollowing == true ? "person.fill.checkmark" : "person.badge.plus")
-                    .opacity(showsSpinner ? 0 : 1)
-                    .overlay {
-                        if showsSpinner {
-                            LoadingSpinner()
-                                .controlSize(.mini)
-                                .accessibilityHidden(true)
-                        }
-                    }
-            }
-            .labelStyle(.titleAndIcon)
-        }
-        .controlSize(.small)
-        .disabled(isFollowing == nil)
-        .contentHelp(errorMessage ?? (isFollowing == true ? "Unfollow \(user.username)" : "Follow \(user.username)"))
-        .accessibilityValue(isLoading ? "Loading follow status" : (isUpdating ? "Updating" : ""))
-        .fixedSize()
-        .task { await loadStatus() }
-    }
-
-    private func loadStatus() async {
-        guard isFollowing == nil else { return }
-        do {
-            _ = try await model.isFollowingArtist(user)
-        } catch {
-            guard !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func toggle() {
-        errorMessage = nil
-        Task {
-            do {
-                try await model.toggleArtistFollowed(user)
-            } catch {
-                errorMessage = error.localizedDescription
-            }
         }
     }
 }
