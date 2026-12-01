@@ -343,6 +343,9 @@ private struct TrackDetailArtwork: View {
                 ? DetailArtworkMotion.hoverIn : DetailArtworkMotion.hoverOut),
             value: isArtworkHoverActive
         )
+        // Flatten first so the shadow and glass layers don't show through the faded artwork.
+        .compositingGroup()
+        .protectedTrackArtwork(track.access == .protected)
         .modifier(DetailArtworkFootprint(size: artworkSize))
     }
 }
