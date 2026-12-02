@@ -66,3 +66,12 @@ make          # build a Release build and launch it
 make debug    # build a Debug build and launch it
 make dist     # build a universal, ad-hoc-signed build/SoundClaude.dmg
 ```
+
+## Disclaimer
+
+SoundClaude is not affiliated with or endorsed by SoundCloud. It relies on
+SoundCloud's unofficial website API, which can change or break without notice.
+
+## License
+
+[MIT](LICENSE)
