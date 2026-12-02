@@ -2,24 +2,39 @@
 
 # SoundClaude
 
-SoundClaude is a native macOS SoundCloud client built with SwiftUI and Metal. It
-hits SoundCloud's undocumented website API so it doesn't need an API key or a
-third-party server.
+SoundClaude is a native macOS SoundCloud client built with SwiftUI and Metal
+using SoundCloud's unofficial website API.
+
+> [!NOTE]
+> The branch `api-v1` uses SoundCloud's official API, but requires your own API
+> key to set up.
+
+This project started out of a desire to have a built-in music visualizer, but
+evolved into a pet project for me to explore building a performant, usable,
+native macOS app with AI assistance.
+
+The UI aims to be minimal and familiar to SoundCloud users, and favors music
+discovery over engagement. As such, discovery features like Related Tracks are
+made prominent, while engagement features like Fans are omitted.
 
 ## Features
 
-- 📻 Start a station without interrupting the currently playing track
-- 🫳 Drag-and-drop tracks to quickly add them to a playlist
-- 🎨 UI that adapts to the track artwork's derived accent color
+- 📻 Stations that start without interrupting playback, and seamless navigation
+  in and out of tracks without the waveform and artwork reloading
+- 🫳 Drag and drop any track's artwork into the sidebar to quickly add it to a
+  playlist
+- 🔀 Full shuffle of your liked tracks, instead of
+  [just the loaded tracks](https://github.com/soundcloud/api/issues/476)
+- ⚡️ Lightning-fast startup, navigations and interactions via abundant caching
+  and prefetching
+- 🎨 UI that adapts to the colors of the track artwork, giving each track its
+  own theme
+- 📺 A 3D physics-based music visualizer
 - 🌓 Light and dark mode support
-- 🔀 Shuffle your liked tracks completely, instead of just the loaded tracks
-- 🖥️ Built for desktop: right-click menus, keyboard shortcuts, and hover feedback
-- 🔊 A 3D physics-based music visualizer
 
 ## Requirements
 
 - macOS 14.2 or later
-- Xcode with the macOS SDK
 
 ## Install
 
@@ -41,3 +56,13 @@ SoundClaude keeps only the resulting website session token in macOS Keychain.
 Alternatively, use **Use an existing browser session** to import a copied
 `oauth_token` cookie value from a signed-in soundcloud.com tab. The import
 clears the clipboard.
+
+## Building from source
+
+Requires Xcode with the macOS SDK.
+
+```sh
+make          # build a Release build and launch it
+make debug    # build a Debug build and launch it
+make dist     # build a universal, ad-hoc-signed build/SoundClaude.dmg
+```
