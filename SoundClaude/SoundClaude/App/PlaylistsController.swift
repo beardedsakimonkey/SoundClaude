@@ -477,9 +477,10 @@ final class PlaylistsController: ObservableObject {
                 if playlist.isSystemPlaylist {
                     let contents = try await client.station(urn: urn, accessToken: token)
                     try checkSession(session)
+                    var details = SoundCloudPlaylist.systemPlaylist(urn: urn, title: playlist.title, contents: contents)
+                    details.artworkURL = details.artworkURL ?? playlist.artworkURL
                     cache.contents[urn] = PlaylistContents(
-                        playlist: .systemPlaylist(urn: urn, title: playlist.title, contents: contents),
-                        tracks: contents.tracks, hasLoadedPage: true
+                        playlist: details, tracks: contents.tracks, hasLoadedPage: true
                     )
                     try await save(accountID: accountID, session: session)
                     return

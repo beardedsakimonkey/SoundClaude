@@ -427,7 +427,7 @@ struct SoundCloudPlaylist: Codable, Identifiable, Sendable, Hashable {
         return Self(
             urn: urn, title: contents?.title ?? title,
             owner: SoundCloudUser(urn: nil, username: "SoundCloud", avatarURL: nil, permalinkURL: url),
-            artworkURL: nil,
+            artworkURL: contents?.artworkURL,
             permalinkURL: contents?.permalinkURL ?? url.appending(path: "discover/sets")
                 .appending(path: String(urn.dropFirst("soundcloud:system-playlists:".count))),
             description: contents?.description, trackCount: contents?.trackCount,
@@ -884,6 +884,7 @@ struct SoundCloudStation: Sendable {
     let lastUpdated: String?
     let trackCount: Int?
     let tracks: [SoundCloudTrack]
+    var artworkURL: URL? = nil
 }
 
 struct RawSystemPlaylist: Decodable {
@@ -893,12 +894,16 @@ struct RawSystemPlaylist: Decodable {
     let lastUpdated: String?
     let trackCount: Int?
     let tracks: [RawTrack]
+    let artworkURL: String?
+    let calculatedArtworkURL: String?
 
     enum CodingKeys: String, CodingKey {
         case title, description, tracks
         case permalinkURL = "permalink_url"
         case lastUpdated = "last_updated"
         case trackCount = "track_count"
+        case artworkURL = "artwork_url"
+        case calculatedArtworkURL = "calculated_artwork_url"
     }
 
     func normalized() -> SoundCloudStation {
@@ -910,7 +915,10 @@ struct RawSystemPlaylist: Decodable {
         SoundCloudStation(
             title: title, description: description, permalinkURL: permalinkURL,
             lastUpdated: lastUpdated, trackCount: trackCount ?? self.tracks.count,
-            tracks: tracks
+            tracks: tracks,
+            // Without artwork of its own, SoundCloud derives one from the playlist's tracks.
+            artworkURL: [artworkURL, calculatedArtworkURL].lazy
+                .compactMap { $0.flatMap { $0.isEmpty ? nil : URL(string: $0) } }.first
         )
     }
 }
