@@ -19,13 +19,14 @@ struct KeyboardShortcutsView: View {
         Shortcut(title: "Seek forward 5 seconds", keys: ["→"]),
         Shortcut(title: "Seek back 30 seconds", keys: ["⌥", "←"]),
         Shortcut(title: "Seek forward 30 seconds", keys: ["⌥", "→"]),
+        Shortcut(title: "Seek to 0–90%", keys: ["0–9"]),
         Shortcut(title: "Mute or unmute", keys: ["M"]),
         Shortcut(title: "Increase volume", keys: ["U"], alternateKeys: ["⇧", "↑"]),
-        Shortcut(title: "Decrease volume", keys: ["D"], alternateKeys: ["⇧", "↓"]),
-        Shortcut(title: "Like or unlike current track", keys: ["L"])
+        Shortcut(title: "Decrease volume", keys: ["D"], alternateKeys: ["⇧", "↓"])
     ]
 
     private let rightShortcuts = [
+        Shortcut(title: "Like or unlike current track", keys: ["L"]),
         Shortcut(title: "Toggle shuffle", keys: ["⇧", "S"]),
         Shortcut(title: "Cycle repeat", keys: ["R"]),
         Shortcut(title: "Show or hide playback speed", keys: ["X"]),
@@ -107,7 +108,9 @@ struct KeyboardShortcutsView: View {
 
     private func keyCaps(_ keys: [String]) -> some View {
         // Light up only the exact combination, so S and ⇧S stay distinct.
+        // The 0–9 cap stands for every digit key.
         let isPressed = pressedKeys == Set(keys)
+            || (keys == ["0–9"] && (0...9).contains { pressedKeys == ["\($0)"] })
         return ForEach(keys, id: \.self) { key in
             Text(key)
                 .font(.system(.callout, design: .monospaced).weight(.medium))
