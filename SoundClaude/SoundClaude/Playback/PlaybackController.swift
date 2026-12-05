@@ -119,9 +119,21 @@ final class PlaybackController {
 
     private(set) var playbackRate: Float = 1
 
+    var speedAffectsPitch = true {
+        didSet {
+            guard speedAffectsPitch != oldValue else { return }
+            defaults.set(speedAffectsPitch, forKey: SettingsKey.speedAffectsPitch)
+            applySpeed()
+        }
+    }
+
+    private var pitchAlgorithm: AVAudioTimePitchAlgorithm {
+        speedAffectsPitch ? .varispeed : .spectral
+    }
+
     func setPlaybackRate(_ rate: Float) {
         guard rate.isFinite else { return }
-        // Snap to semitones, since varispeed shifts pitch with speed.
+        // Snap to semitones, so varispeed lands on musical intervals.
         let semitones = min(max((12 * log2(rate)).rounded(), -12), 12)
         playbackRate = Float(pow(2.0, Double(semitones) / 12))
         defaults.set(playbackRate, forKey: SettingsKey.playbackRate)
@@ -130,7 +142,7 @@ final class PlaybackController {
 
     private func configureSpeed(for player: AVPlayer) {
         player.defaultRate = playbackRate
-        player.currentItem?.audioTimePitchAlgorithm = .varispeed
+        player.currentItem?.audioTimePitchAlgorithm = pitchAlgorithm
     }
 
     private func applySpeed() {
@@ -149,6 +161,7 @@ final class PlaybackController {
 
     private enum SettingsKey {
         static let playbackRate = "playback.rate"
+        static let speedAffectsPitch = "playback.speedAffectsPitch"
         static let volume = "playback.volume"
         static let isMuted = "playback.isMuted"
         static let isShuffleEnabled = "playback.isShuffleEnabled"
@@ -235,6 +248,7 @@ final class PlaybackController {
         self.makePrefetchPlayer = makePrefetchPlayer
         defaults.register(defaults: [
             SettingsKey.playbackRate: Float(1),
+            SettingsKey.speedAffectsPitch: true,
             SettingsKey.isShuffleEnabled: false,
         ])
         let savedVolume = volumeDefaults.float(forKey: SettingsKey.volume)
@@ -244,6 +258,7 @@ final class PlaybackController {
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: SettingsKey.repeatMode) ?? "") ?? .off
         let savedRate = defaults.float(forKey: SettingsKey.playbackRate)
         playbackRate = savedRate.isFinite ? min(max(savedRate, 0.5), 2) : 1
+        speedAffectsPitch = defaults.bool(forKey: SettingsKey.speedAffectsPitch)
         player = AVPlayer()
         configureSpeed(for: player)
         player.automaticallyWaitsToMinimizeStalling = true
@@ -619,7 +634,7 @@ final class PlaybackController {
     private func load(item: AVPlayerItem, requestID: UUID) {
         guard loadingRequestID == requestID else { return }
         loadingRequestID = nil
-        item.audioTimePitchAlgorithm = .varispeed
+        item.audioTimePitchAlgorithm = pitchAlgorithm
         if player.currentItem !== item {
             player.replaceCurrentItem(with: item)
         }

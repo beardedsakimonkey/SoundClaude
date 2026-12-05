@@ -27,9 +27,19 @@ struct PlayerSpeedControl: View {
         .accessibilityValue(rateLabel)
         .popover(isPresented: $isShowingSpeed, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Speed")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text("Speed")
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Toggle("Affects pitch", isOn: $playback.speedAffectsPitch)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                // The switch is taller than the headline; keep the row at the title's height.
+                .frame(height: 17)
                 PlayerSpeedSlider(value: Binding(
                     get: { playback.playbackRate },
                     set: { playback.setPlaybackRate($0) }

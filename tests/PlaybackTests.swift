@@ -128,8 +128,14 @@ struct PlaybackTests {
             try await until { controller.isPlaying }
             precondition(controller.player.rate == semitones(3))
             precondition(controller.player.currentItem?.audioTimePitchAlgorithm == .varispeed)
+            controller.speedAffectsPitch = false
+            precondition(controller.player.currentItem?.audioTimePitchAlgorithm == .spectral)
+            precondition(controller.player.rate == semitones(3))
+            precondition(!PlaybackController(defaults: defaults).speedAffectsPitch)
+            controller.speedAffectsPitch = true
+            precondition(controller.player.currentItem?.audioTimePitchAlgorithm == .varispeed)
             controller.resetSession(preservingPlayback: false)
-            for key in ["playback.rate", "playback.isMuted"] {
+            for key in ["playback.rate", "playback.speedAffectsPitch", "playback.isMuted"] {
                 defaults.removeObject(forKey: key)
             }
         }
