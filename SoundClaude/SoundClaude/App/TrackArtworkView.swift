@@ -182,20 +182,33 @@ private struct StackEdgeShape: Shape {
 }
 
 struct DetailArtworkTrackAnimation: ViewModifier {
+    /// The ID of a collection's own cover, as opposed to a track's artwork.
+    static let collectionID = "collection"
+
     let trackURN: String?
+    let artworkURL: URL?
     @State private var previousTrackURN: String?
+    @State private var previousArtworkURL: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // Loading the first track is not a track change. Nor is switching between a
+    // collection's cover and a track showing the same image, as when a playlist
+    // without a cover of its own shows its first track's artwork.
+    private var animates: Bool {
+        guard let previousTrackURN, let trackURN else { return false }
+        let involvesCollection = previousTrackURN == Self.collectionID || trackURN == Self.collectionID
+        return !(involvesCollection && previousArtworkURL == artworkURL)
+    }
 
     func body(content: Content) -> some View {
         content
-            // Loading the first track is not a track change.
-            .animation(
-                previousTrackURN != nil && trackURN != nil
-                    ? .easeInOut(duration: reduceMotion ? 0.2 : 0.45) : nil,
-                value: trackURN
-            )
+            .animation(animates ? .easeInOut(duration: reduceMotion ? 0.2 : 0.45) : nil, value: trackURN)
             .onChange(of: trackURN, initial: true) { _, newValue in
                 previousTrackURN = newValue
+                previousArtworkURL = artworkURL
+            }
+            .onChange(of: artworkURL) { _, newValue in
+                previousArtworkURL = newValue
             }
     }
 }

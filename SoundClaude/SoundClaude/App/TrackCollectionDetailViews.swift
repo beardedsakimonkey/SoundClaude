@@ -241,7 +241,9 @@ private struct TrackCollectionArtwork: View {
 
     private var artworkURL: URL? { collectionArtworkURL ?? track?.displayArtworkURL }
     // Switching from the collection's cover to its playing track animates like a track change.
-    private var artworkID: String? { collectionArtworkURL != nil ? "collection" : track?.urn }
+    private var artworkID: String? {
+        collectionArtworkURL != nil ? DetailArtworkTrackAnimation.collectionID : track?.urn
+    }
 
     var body: some View {
         artwork
@@ -272,7 +274,7 @@ private struct TrackCollectionArtwork: View {
             .id(artworkID)
             .transition(DetailArtworkTransition(playback: model.playback, reduceMotion: reduceMotion))
         }
-        .modifier(DetailArtworkTrackAnimation(trackURN: artworkID))
+        .modifier(DetailArtworkTrackAnimation(trackURN: artworkID, artworkURL: artworkURL))
         .modifier(DetailArtworkRotation(
             artworkSize: artworkSize,
             isShowingArtwork: isShowingArtwork,
