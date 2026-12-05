@@ -268,14 +268,6 @@ struct SignedInView: View {
 
     private var playbackShortcuts: some View {
         Group {
-            Button("Seek Back 5 Seconds") {
-                model.playback.seek(by: -5)
-            }
-            .keyboardShortcut("j", modifiers: [])
-            Button("Seek Forward 5 Seconds") {
-                model.playback.seek(by: 5)
-            }
-            .keyboardShortcut("k", modifiers: [])
             Button("Increase Volume") {
                 model.playback.volume = min(model.playback.volume + 0.05, 1)
             }
