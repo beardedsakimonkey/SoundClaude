@@ -204,7 +204,7 @@ struct ArtistCommentRow: View {
                     accessibilityPrefix: "Posted",
                     showsSeparator: false
                 )
-                .font(.callout)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize()
             }
