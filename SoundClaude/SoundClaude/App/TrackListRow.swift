@@ -316,6 +316,7 @@ struct TrackListRow: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
+            .opacity(track.access == .protected ? protectedTrackOpacity : 1)
             .accessibilityLabel("More options for \(track.title)")
             .contentHelp("More options")
         }
