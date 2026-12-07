@@ -70,6 +70,7 @@ struct SearchDiscover: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(selection.title)
                             .font(.sectionHeading)
+                            .lineLimit(1)
                             .opacity(0.96)
                             .modifier(FadeInOnAppear())
                         SearchShelf(

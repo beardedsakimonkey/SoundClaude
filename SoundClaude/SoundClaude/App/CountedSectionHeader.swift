@@ -16,8 +16,10 @@ struct CountedSectionHeader: View {
                 Text("(\(count.formatted()))")
                     .foregroundStyle(.secondary)
                     .fontWeight(.regular)
+                    .fixedSize()
             }
         }
+        .lineLimit(1)
         .font(font)
         .opacity(0.96)
     }

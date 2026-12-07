@@ -414,6 +414,7 @@ struct ArtistDetailView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("About")
                                     .font(.sectionHeading)
+                                    .lineLimit(1)
                                     .opacity(0.96)
                                 ExpandableDescriptionText(
                                     description: description,
@@ -510,6 +511,7 @@ struct ArtistDetailView: View {
             HStack {
                 Text("Related")
                     .font(.sectionHeading)
+                    .lineLimit(1)
                     .opacity(0.96)
                 Spacer()
                 Button("Refresh") {
@@ -584,6 +586,7 @@ struct ArtistDetailView: View {
             HStack {
                 Text("Comments")
                     .font(.sectionHeading)
+                    .lineLimit(1)
                     .opacity(0.96)
                 Spacer()
                 Button("View all") {

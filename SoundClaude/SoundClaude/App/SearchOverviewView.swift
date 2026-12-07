@@ -244,6 +244,7 @@ private struct SearchSectionHeading: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(title)
                     .font(.sectionHeading)
+                    .lineLimit(1)
                     .opacity(0.96)
                 Image(systemName: "chevron.right")
                     .font(.body.weight(.bold))

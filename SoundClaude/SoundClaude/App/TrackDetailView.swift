@@ -132,6 +132,7 @@ struct TrackDetailView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Description")
                                 .font(.sectionHeading)
+                                .lineLimit(1)
                                 .opacity(0.96)
                             ExpandableDescriptionText(
                                 description: description,
@@ -144,6 +145,7 @@ struct TrackDetailView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Details")
                                 .font(.sectionHeading)
+                                .lineLimit(1)
                                 .opacity(0.96)
                             ReleaseInfoGrid(release: release)
                         }
@@ -449,6 +451,7 @@ private struct TrackDetailRelatedTracks: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Related tracks")
                     .font(.sectionHeading)
+                    .lineLimit(1)
                     .opacity(0.96)
                 Spacer()
                 if nextPageURL != nil {
@@ -568,6 +571,7 @@ private struct TrackDetailInPlaylists: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("In playlists")
                         .font(.sectionHeading)
+                        .lineLimit(1)
                         .opacity(0.96)
                     Spacer()
                     if hasMore {
