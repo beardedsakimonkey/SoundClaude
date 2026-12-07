@@ -282,7 +282,7 @@ private struct TrackCollectionArtwork: View {
         ))
         // Flatten first so the shadow and glass layers don't show through the faded artwork.
         .compositingGroup()
-        .protectedTrackArtwork(track?.access == .protected)
+        .protectedTrackArtwork(collectionArtworkURL == nil && track?.access == .protected)
         .modifier(DetailArtworkFootprint(size: artworkSize))
     }
 }
