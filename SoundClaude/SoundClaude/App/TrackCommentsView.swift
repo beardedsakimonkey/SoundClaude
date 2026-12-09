@@ -482,11 +482,17 @@ private struct TrackCommentComposer: View {
             // Keep the placeholder outside the native field's focus layout.
             .overlay(alignment: .leading) {
                 if draft.isEmpty {
-                    Text(commentPlaceholder)
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    TrackCommentPlaceholder(
+                        playback: model.playback,
+                        trackURN: track.urn,
+                        isReply: reply != nil,
+                        focusedTimestampMilliseconds: isCommentFocused ? commentTimestampMilliseconds : nil,
+                        showsLiveTimestamp: isCommentHovered && !isCommentFocused
+                    )
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
             .focused($isCommentFocused)
@@ -542,16 +548,6 @@ private struct TrackCommentComposer: View {
         return !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var commentPlaceholder: String {
-        if reply != nil { return "Write a reply" }
-        guard isCommentFocused, let commentTimestampMilliseconds else {
-            return "Write a comment"
-        }
-        let seconds = commentTimestampMilliseconds / 1_000
-        let timestamp = "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
-        return "Write a comment at \(timestamp)"
-    }
-
     // A focused text field selects all its text; put the insertion point after the mention instead.
     private func moveInsertionPointToEnd() {
         DispatchQueue.main.async {
@@ -583,6 +579,35 @@ private struct TrackCommentComposer: View {
         } catch {
             postingErrorMessage = error.localizedDescription
         }
+    }
+}
+
+/// Reads the playhead only while hovered, so playback updates re-render just this text.
+private struct TrackCommentPlaceholder: View {
+    let playback: PlaybackController
+    let trackURN: String
+    let isReply: Bool
+    /// The timestamp the focused composer will post at.
+    let focusedTimestampMilliseconds: Int?
+    /// While hovered but not focused, follow the playhead: focusing posts at that time.
+    let showsLiveTimestamp: Bool
+
+    var body: some View {
+        Text(text)
+    }
+
+    private var text: String {
+        if isReply { return "Write a reply" }
+        guard let milliseconds = focusedTimestampMilliseconds ?? liveTimestampMilliseconds else {
+            return "Write a comment"
+        }
+        let seconds = milliseconds / 1_000
+        return "Write a comment at \(seconds / 60):\(String(format: "%02d", seconds % 60))"
+    }
+
+    private var liveTimestampMilliseconds: Int? {
+        guard showsLiveTimestamp, playback.currentTrack?.urn == trackURN else { return nil }
+        return Int(max(0, playback.currentTime) * 1_000)
     }
 }
 
