@@ -487,7 +487,7 @@ private struct TrackCommentComposer: View {
                         trackURN: track.urn,
                         isReply: reply != nil,
                         focusedTimestampMilliseconds: isCommentFocused ? commentTimestampMilliseconds : nil,
-                        showsLiveTimestamp: isCommentHovered && !isCommentFocused
+                        showsLiveTimestamp: isCommentHovered
                     )
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
@@ -589,20 +589,38 @@ private struct TrackCommentPlaceholder: View {
     let isReply: Bool
     /// The timestamp the focused composer will post at.
     let focusedTimestampMilliseconds: Int?
-    /// While hovered but not focused, follow the playhead: focusing posts at that time.
+    /// While hovered, follow the playhead: focusing posts at that time. This also covers
+    /// the frame after a click, before the focused composer records its timestamp.
     let showsLiveTimestamp: Bool
 
+    /// The last timestamp shown, so the suffix keeps its text while it fades out.
+    @State private var lastTimestamp: String?
+
     var body: some View {
-        Text(text)
+        if isReply {
+            Text("Write a reply")
+        } else {
+            let timestamp = self.timestamp
+            HStack(spacing: 0) {
+                Text("Write a comment")
+                if let shown = timestamp ?? lastTimestamp {
+                    Text(" at \(shown)")
+                        .opacity(timestamp != nil ? 1 : 0)
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: timestamp != nil)
+            .onChange(of: timestamp) { _, timestamp in
+                if let timestamp { lastTimestamp = timestamp }
+            }
+        }
     }
 
-    private var text: String {
-        if isReply { return "Write a reply" }
+    private var timestamp: String? {
         guard let milliseconds = focusedTimestampMilliseconds ?? liveTimestampMilliseconds else {
-            return "Write a comment"
+            return nil
         }
         let seconds = milliseconds / 1_000
-        return "Write a comment at \(seconds / 60):\(String(format: "%02d", seconds % 60))"
+        return "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
     }
 
     private var liveTimestampMilliseconds: Int? {
