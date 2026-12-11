@@ -10,7 +10,6 @@ struct AfterglowView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: context.coordinator?.device)
-        view.depthStencilPixelFormat = .depth32Float
         view.preferredFramesPerSecond = 60
         view.delegate = context.coordinator
         return view
@@ -30,7 +29,6 @@ final class AfterglowRenderer: NSObject, MTKViewDelegate {
     private let queue: MTLCommandQueue
     private let sky: MTLRenderPipelineState
     private let ridges: MTLRenderPipelineState
-    private let depthState: MTLDepthStencilState
     private let spectrumBuffer: OpaquePointer
     private var bands = [Float](repeating: 0, count: Int(SCSpectrumBandCount))
     private var pulse = SIMD2<Float>.zero
@@ -41,8 +39,7 @@ final class AfterglowRenderer: NSObject, MTKViewDelegate {
     // Pair adjacent bands to keep the live spectrum and history under Metal's 4 KB inline limit.
     private static let columns = Int(SCSpectrumBandCount) / 2
     private static let rows = 30
-    private static let terrainRows = 128
-    private var history = [Float](repeating: 0, count: columns * rows)
+    private var history = [Float](repeating: 0, count: columns * (rows + 1))
 
     init?(spectrumBuffer: OpaquePointer) {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -54,8 +51,11 @@ final class AfterglowRenderer: NSObject, MTKViewDelegate {
             descriptor.label = name
             descriptor.vertexFunction = library.makeFunction(name: name + "Vertex")
             descriptor.fragmentFunction = library.makeFunction(name: name + "Fragment")
-            descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
-            descriptor.depthAttachmentPixelFormat = .depth32Float
+            let color = descriptor.colorAttachments[0]!
+            color.pixelFormat = .bgra8Unorm
+            color.isBlendingEnabled = name == "afterglowRidge"
+            color.destinationRGBBlendFactor = .oneMinusSourceAlpha
+            color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try device.makeRenderPipelineState(descriptor: descriptor)
         }
 
@@ -66,11 +66,6 @@ final class AfterglowRenderer: NSObject, MTKViewDelegate {
             NSLog("Afterglow pipeline failed: %@", error.localizedDescription)
             return nil
         }
-        let depth = MTLDepthStencilDescriptor()
-        depth.depthCompareFunction = .less
-        depth.isDepthWriteEnabled = true
-        guard let depthState = device.makeDepthStencilState(descriptor: depth) else { return nil }
-        self.depthState = depthState
         self.device = device
         self.queue = queue
         self.spectrumBuffer = spectrumBuffer
@@ -120,7 +115,6 @@ final class AfterglowRenderer: NSObject, MTKViewDelegate {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
         encoder.setRenderPipelineState(ridges)
-        encoder.setDepthStencilState(depthState)
         encoder.setVertexBytes(&frame, length: MemoryLayout.size(ofValue: frame), index: 0)
         history.withUnsafeBytes {
             encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 1)
@@ -128,7 +122,7 @@ final class AfterglowRenderer: NSObject, MTKViewDelegate {
         var grid = SIMD2(UInt32(Self.columns), UInt32(Self.rows))
         encoder.setVertexBytes(&grid, length: MemoryLayout.size(ofValue: grid), index: 2)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0,
-                               vertexCount: 2 * (Self.columns * 8 + 1), instanceCount: Self.terrainRows)
+                               vertexCount: 2 * (Self.columns * 8 + 1), instanceCount: Self.rows)
         encoder.endEncoding()
         command.present(drawable)
         command.commit()

@@ -5,10 +5,6 @@
 SoundClaude is a native macOS SoundCloud client built with SwiftUI and Metal
 using SoundCloud's unofficial website API.
 
-> [!NOTE]
-> The branch `api-v1` uses SoundCloud's official API, but requires your own API
-> key to set up.
-
 This project started out of a desire to have a built-in music visualizer, but
 evolved into a pet project for me to explore building a performant, usable,
 native macOS app with AI assistance.
@@ -23,18 +19,15 @@ https://github.com/user-attachments/assets/af0cc49f-d782-40a1-84b5-749c88a87254
 
 ## Features
 
-- 📻 Stations that start without interrupting playback, and seamless navigation
-  in and out of tracks without the waveform and artwork reloading
-- 🫳 Drag and drop any track's artwork into the sidebar to quickly add it to a
+- 📻 Stations that start without interrupting playback
+- 🫳 Drag and drop a track's artwork into the sidebar to add it to a
   playlist
 - 🔀 Full shuffle of your liked tracks, instead of
   [just the loaded tracks](https://github.com/soundcloud/api/issues/476)
-- ⚡️ Lightning-fast startup, navigations and interactions via abundant caching
-  and prefetching
-- 🎨 UI that adapts to the colors of the track artwork, giving each track its
-  own theme
-- 📺 Two music visualizers, Pistons and Afterglow. Press `V` to open the
-  visualizer, then choose a scene in the top right.
+- ⚡️ Lightning-fast startup, navigations and interactions via caching,
+  prefetching, and optimistic updates
+- 🎨 UI that adapts to the colors of the track artwork or artist banner
+- 📺 A 3D physics-based music visualizer
 - 🌓 Light and dark mode support
 
 ## Requirements

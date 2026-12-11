@@ -14,6 +14,7 @@
 		D10650000000000000000001 /* SortMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10650000000000000000002 /* SortMenu.swift */; };
 		C92810000000000000000003 /* PistonSolver.c in Sources */ = {isa = PBXBuildFile; fileRef = C92800000000000000000003; settings = {COMPILER_FLAGS = "-O2"; }; };
 		D93210000000000000000002 /* Afterglow.metal in Sources */ = {isa = PBXBuildFile; fileRef = D93200000000000000000002; };
+		D93410000000000000000002 /* Slipstream.metal in Sources */ = {isa = PBXBuildFile; fileRef = D93400000000000000000002; };
 		C92810000000000000000002 /* PistonVisualizer.metal in Sources */ = {isa = PBXBuildFile; fileRef = C92800000000000000000002; };
 		C92810000000000000000001 /* PistonSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92800000000000000000001; };
 		C92A10000000000000000001 /* VisualizerGrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000001; };
@@ -39,6 +40,7 @@
 		A1000000000000000000000E /* PCMRingBuffer.c in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E /* PCMRingBuffer.c */; };
 		A1000000000000000000000F /* MetalVisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* MetalVisualizerView.swift */; };
 		D93210000000000000000001 /* Afterglow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D93220000000000000000001 /* Afterglow.swift */; };
+		D93410000000000000000001 /* Slipstream.swift in Sources */ = {isa = PBXBuildFile; fileRef = D93420000000000000000001 /* Slipstream.swift */; };
 		A10000000000000000000010 /* VisualizerRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* VisualizerRenderer.swift */; };
 		A10000000000000000000012 /* ArtworkLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000029 /* ArtworkLoader.swift */; };
 		A10000000000000000000013 /* KeyboardShortcutsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002B /* KeyboardShortcutsView.swift */; };
@@ -158,6 +160,7 @@
 		C92800000000000000000004 /* PistonSolver.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PistonSolver.h; sourceTree = "<group>"; };
 		C92800000000000000000003 /* PistonSolver.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PistonSolver.c; sourceTree = "<group>"; };
 		D93200000000000000000002 /* Afterglow.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Afterglow.metal; sourceTree = "<group>"; };
+		D93400000000000000000002 /* Slipstream.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Slipstream.metal; sourceTree = "<group>"; };
 		C92800000000000000000002 /* PistonVisualizer.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = PistonVisualizer.metal; sourceTree = "<group>"; };
 		C92800000000000000000001 /* PistonSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PistonSimulation.swift; sourceTree = "<group>"; };
 		C92A00000000000000000001 /* VisualizerGrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerGrade.swift; sourceTree = "<group>"; };
@@ -184,6 +187,7 @@
 		A2000000000000000000000F /* PCMRingBuffer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PCMRingBuffer.h; sourceTree = "<group>"; };
 		A20000000000000000000010 /* MetalVisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalVisualizerView.swift; sourceTree = "<group>"; };
 		D93220000000000000000001 /* Afterglow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Afterglow.swift; sourceTree = "<group>"; };
+		D93420000000000000000001 /* Slipstream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Slipstream.swift; sourceTree = "<group>"; };
 		A20000000000000000000011 /* VisualizerRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerRenderer.swift; sourceTree = "<group>"; };
 		A20000000000000000000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000014 /* SoundClaude.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SoundClaude.entitlements; sourceTree = "<group>"; };
@@ -523,6 +527,7 @@
 				D74B0EAE0000000000000002 /* VisualizerView.swift */,
 				A20000000000000000000010 /* MetalVisualizerView.swift */,
 				D93220000000000000000001 /* Afterglow.swift */,
+				D93420000000000000000001 /* Slipstream.swift */,
 				A20000000000000000000011 /* VisualizerRenderer.swift */,
 			);
 			path = Visualizer;
@@ -532,6 +537,7 @@
 			isa = PBXGroup;
 			children = (
 				D93200000000000000000002 /* Afterglow.metal */,
+				D93400000000000000000002 /* Slipstream.metal */,
 				C92800000000000000000002 /* PistonVisualizer.metal */,
 				C92A00000000000000000002 /* VisualizerGrade.metal */,
 				8D06FA75D610477E98EECAA2 /* PlayerArtworkGlass.metal */,
@@ -656,6 +662,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D93210000000000000000002 /* Afterglow.metal in Sources */,
+				D93410000000000000000002 /* Slipstream.metal in Sources */,
 				C92810000000000000000002 /* PistonVisualizer.metal in Sources */,
 				C92810000000000000000001 /* PistonSimulation.swift in Sources */,
 				C92A10000000000000000001 /* VisualizerGrade.swift in Sources */,
@@ -781,6 +788,7 @@
 				D74B0EAE0000000000000001 /* VisualizerView.swift in Sources */,
 				A1000000000000000000000F /* MetalVisualizerView.swift in Sources */,
 				D93210000000000000000001 /* Afterglow.swift in Sources */,
+				D93410000000000000000001 /* Slipstream.swift in Sources */,
 				A10000000000000000000010 /* VisualizerRenderer.swift in Sources */,
 				C9FA7C0ECE4247239C5F652B /* PlayerArtworkGlass.metal in Sources */,
 			);
