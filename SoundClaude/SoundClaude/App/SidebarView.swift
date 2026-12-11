@@ -5,6 +5,8 @@ struct SidebarView: View {
     let onSelect: (SidebarDestination) -> Void
     let currentPlaylistURN: String?
     let currentStationURN: String?
+    @Binding var startingPlaylistURN: String?
+    @Binding var startingStationURN: String?
     let playbackSource: TrackQueue.Source
     let playback: PlaybackController
     @ObservedObject var playlists: PlaylistsController
@@ -32,9 +34,7 @@ struct SidebarView: View {
     @State private var addingToPlaylistURNs: Set<String> = []
     @State private var playlistDropError: String?
     @State private var playlistLikeError: String?
-    @State private var startingPlaylistURN: String?
     @State private var playlistPlaybackError: String?
-    @State private var startingStationURN: String?
     @State private var stationPlaybackError: String?
     @State private var stationLikeError: String?
     @State private var editingPlaylist: SoundCloudPlaylist?

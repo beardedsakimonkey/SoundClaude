@@ -11,6 +11,8 @@ struct SignedInView: View {
     @State private var rootScrollPositions = RootScrollPositions()
     @State private var navigationHistories: [SidebarDestination.ID: NavigationHistory] = [:]
     @State private var initialDetailArtworkRotation: Bool?
+    @State private var startingPlaylistURN: String?
+    @State private var startingStationURN: String?
     @State private var playlistTrack: SoundCloudTrack?
     // Restoring Search at launch must not request keyboard focus.
     @State private var searchField = SearchFieldModel()
@@ -318,6 +320,8 @@ struct SignedInView: View {
                 onSelect: selectDestination,
                 currentPlaylistURN: currentPlaylistURN,
                 currentStationURN: currentStationURN,
+                startingPlaylistURN: $startingPlaylistURN,
+                startingStationURN: $startingStationURN,
                 playbackSource: model.queue.source,
                 playback: model.playback,
                 playlists: model.playlists,
@@ -575,6 +579,7 @@ struct SignedInView: View {
         case let .playlist(playlist):
             PlaylistDetailView(
                 playlist: playlist,
+                isLoadingPlayback: playlist.urn == (playlist.isSystemPlaylist ? startingStationURN : startingPlaylistURN),
                 model: model,
                 onSelectTrack: showTrack,
                 onSelectArtist: showArtist,

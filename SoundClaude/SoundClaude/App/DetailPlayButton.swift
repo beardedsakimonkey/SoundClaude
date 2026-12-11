@@ -10,7 +10,11 @@ struct DetailPlayButtonConfiguration {
     var subject = ""
 
     var playLabel: String { isStarting ? "Start" : "Play" }
-    var actionLabel: String { (isPlaying ? "Pause" : playLabel) + (subject.isEmpty ? "" : " \(subject)") }
+
+    var actionLabel: String {
+        let action = isPlaying ? "Pause" : playLabel
+        return subject.isEmpty ? action : "\(action) \(subject)"
+    }
 }
 
 struct DetailPlayButton: View {

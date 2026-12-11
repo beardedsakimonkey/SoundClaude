@@ -295,6 +295,7 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
     let likes: LikesController
     // Controls also show while the collection is playing.
     var showsControls = true
+    var isLoadingPlayback = false
     var onRemoveFromPlaylist: ((SoundCloudTrack) -> Void)? = nil
     var isUpdatingPlaylist = false
     let onSelectTrack: (SoundCloudTrack) -> Void
@@ -380,8 +381,8 @@ struct TrackCollectionHeader<TitleRow: View, ControlsFooter: View>: View {
             CollectionPlayButtonSlot(
                 playback: model.playback,
                 trackURN: displayedTrack?.urn,
-                isStarting: currentTrack == nil,
-                isEnabled: currentTrack != nil || hasPlayableTrack,
+                isStarting: isLoadingPlayback || currentTrack == nil,
+                isEnabled: !isLoadingPlayback && (currentTrack != nil || hasPlayableTrack),
                 iconOnly: iconOnly, subject: collection.subject
             ) {
                 play(currentTrack: currentTrack)

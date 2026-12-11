@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlaylistDetailView: View {
     let playlist: SoundCloudPlaylist
+    let isLoadingPlayback: Bool
     let model: AppModel
     let onSelectTrack: (SoundCloudTrack) -> Void
     let onSelectArtist: (SoundCloudUser) -> Void
@@ -141,6 +142,7 @@ struct PlaylistDetailView: View {
             collection: collection,
             model: model,
             likes: likes,
+            isLoadingPlayback: isLoadingPlayback,
             onRemoveFromPlaylist: isOwnedByCurrentUser ? removeTrack : nil,
             isUpdatingPlaylist: playlists.updatingPlaylistURNs.contains(playlist.urn),
             onSelectTrack: onSelectTrack,
