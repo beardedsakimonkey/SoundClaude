@@ -33,7 +33,8 @@ https://github.com/user-attachments/assets/af0cc49f-d782-40a1-84b5-749c88a87254
   and prefetching
 - 🎨 UI that adapts to the colors of the track artwork, giving each track its
   own theme
-- 📺 A 3D physics-based music visualizer
+- 📺 Two music visualizers, Pistons and Afterglow. Press `V` to open the
+  visualizer, then choose a scene in the top right.
 - 🌓 Light and dark mode support
 
 ## Requirements

@@ -6,6 +6,12 @@ struct VisualizerView: View {
     let artworkLoader: ArtworkLoader
     let onClose: () -> Void
 
+    private enum Scene: String {
+        case pistons = "Pistons"
+        case afterglow = "Afterglow"
+    }
+
+    @AppStorage("visualizerScene") private var scene = Scene.pistons
     @State private var pistonSettings = PistonSettings()
     @State private var pistonCamera = PistonCameraProjection.defaultCamera
     @State private var orbitTranslation = CGSize.zero
@@ -15,6 +21,76 @@ struct VisualizerView: View {
     @State private var viewportSize = CGSize.zero
 
     var body: some View {
+        Group {
+            switch scene {
+            case .pistons:
+                pistons
+            case .afterglow:
+                AfterglowView(spectrumBuffer: spectrumBuffer)
+                    .background(.black)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            HStack {
+                Picker("Visualizer", selection: $scene) {
+                    Text("Pistons").tag(Scene.pistons)
+                    Text("Afterglow").tag(Scene.afterglow)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
+                #if DEBUG
+                if scene == .pistons {
+                    Button {
+                        isShowingControls.toggle()
+                    } label: {
+                        Label("Pistons controls", systemImage: "slider.horizontal.3")
+                            .labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.bordered)
+                    .popover(isPresented: $isShowingControls, arrowEdge: .bottom) {
+                        pistonControls
+                    }
+                }
+                #endif
+                Button(action: onClose) {
+                    Label("Close visualizer", systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.bordered)
+                .help("Close visualizer (Escape)")
+            }
+            // The scene is always dark, so match the buttons to it in light mode.
+            .environment(\.colorScheme, .dark)
+            .padding(20)
+        }
+        .accessibilityLabel("Audio visualizer")
+        .accessibilityValue(scene.rawValue)
+        .background {
+            Button("Dismiss visualizer controls or close visualizer") {
+                if isShowingControls {
+                    isShowingControls = false
+                } else {
+                    onClose()
+                }
+            }
+            .keyboardShortcut(.cancelAction)
+            .hidden()
+            .accessibilityHidden(true)
+        }
+        .accessibilityActions {
+            if playback.currentTrack != nil {
+                Button(playback.isPlaying ? "Pause" : "Play") { playback.togglePlayPause() }
+                Button("Previous track") { playback.previous() }
+                Button("Next track") { playback.next() }
+            }
+        }
+        #if DEBUG
+        .debugViewUpdates("VisualizerView")
+        #endif
+    }
+
+    private var pistons: some View {
         ArtworkVisualizerView(
             pistonSettings: pistonSettings,
             pistonCamera: $pistonCamera,
@@ -48,55 +124,6 @@ struct VisualizerView: View {
             if !active { orbitTranslation = .zero }
         }
         .onDisappear { orbitCoast?.cancel() }
-        .overlay(alignment: .topTrailing) {
-            HStack {
-                #if DEBUG
-                Button {
-                    isShowingControls.toggle()
-                } label: {
-                    Label("Pistons controls", systemImage: "slider.horizontal.3")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.bordered)
-                .popover(isPresented: $isShowingControls, arrowEdge: .bottom) {
-                    pistonControls
-                }
-                #endif
-                Button(action: onClose) {
-                    Label("Close visualizer", systemImage: "xmark")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.bordered)
-                .help("Close visualizer (Escape)")
-            }
-            // The scene is always dark, so match the buttons to it in light mode.
-            .environment(\.colorScheme, .dark)
-            .padding(20)
-        }
-        .accessibilityLabel("Audio visualizer")
-        .accessibilityValue("Pistons")
-        .background {
-            Button("Dismiss visualizer controls or close visualizer") {
-                if isShowingControls {
-                    isShowingControls = false
-                } else {
-                    onClose()
-                }
-            }
-            .keyboardShortcut(.cancelAction)
-            .hidden()
-            .accessibilityHidden(true)
-        }
-        .accessibilityActions {
-            if playback.currentTrack != nil {
-                Button(playback.isPlaying ? "Pause" : "Play") { playback.togglePlayPause() }
-                Button("Previous track") { playback.previous() }
-                Button("Next track") { playback.next() }
-            }
-        }
-        #if DEBUG
-        .debugViewUpdates("VisualizerView")
-        #endif
     }
 
     /// The scene extends under the hidden title bar, where a drag moves the window.
