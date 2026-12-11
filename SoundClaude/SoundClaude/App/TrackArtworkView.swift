@@ -1045,7 +1045,7 @@ struct DetailArtworkView: View {
                 Text("Slab edge").font(.subheadline.bold())
                 slabSlider("Thickness (pt)", value: $debugSlabThickness, range: 0...30, step: 0.5)
                 slabSlider("Shade", value: $debugSlabShade, range: 0...1, step: 0.01)
-                slabSlider("Corner glint", value: $debugSlabGlint, range: 0...1, step: 0.01)
+                slabSlider("Side reflection", value: $debugSlabGlint, range: 0...1, step: 0.01)
                 slabSlider("Turn (°)", value: $debugTurn, range: 0...35, step: 0.5)
                 slabSlider("Hover tilt (°)", value: $debugTilt, range: 0...35, step: 0.5)
                 Divider()

@@ -55,13 +55,18 @@ static float roundedRectDistance(float2 point, float2 size, float cornerRadius, 
     return outsideLength + min(max(q.x, q.y), 0.0) - radius;
 }
 
+// Thin-film interference: a soap-bubble hue that cycles as the optical path `t` changes.
+static float3 thinFilm(float t) {
+    return 0.5 + 0.5 * cos(6.2831853 * (t + float3(0.0, 0.33, 0.67)));
+}
+
 // The slab's side, seen when the cover turns or leans: the face swept along `slabShift`, in
 // points. Each point finds the wall it sees, the nearest one along the sweep, and takes the
 // print's color where that wall meets the face, so colors run straight back through the side.
 // The wall is lit by its own facing: straight walls hold one even tone, since a gradient
-// toward the back reads as blur, while the rounded corners turn through the light and carry
-// a glint around them. `shade` sets how dark a wall turned from the light is.
-static half4 slabEdge(float2 position, float2 local, SwiftUI::Layer layer, float2 size, float cornerRadius, float2 slabShift, float shade, float glint, float2 rimLight, float pixelScale) {
+// toward the back reads as blur, while the rounded corners turn through the room's
+// reflection. `shade` sets how dark a wall turned from the light is.
+static half4 slabEdge(float2 position, float2 local, SwiftUI::Layer layer, float2 size, float cornerRadius, float2 slabShift, float shade, float glint, float2 rimLight, float2 light, float2 axis, float sine, float cosine, float iridescence, float pixelScale) {
     float shiftLength = length(slabShift);
     if (shiftLength < 0.001) return half4(0.0h);
     float hull = sweptRoundedRectDistance(local, size, cornerRadius, slabShift);
@@ -96,15 +101,26 @@ static half4 slabEdge(float2 position, float2 local, SwiftUI::Layer layer, float
     // A wall facing the light keeps more of its color than one turned away.
     float lit = saturate(dot(wallNormal, rimLight));
     color *= half(1.0 - saturate(shade) * 0.725 * (1.0 - 0.45 * lit));
-    // The glint sits where a wall's normal splits the light and the view, which looks along
-    // the sweep, so it travels around a corner as the cover moves. Only the corners carry it:
-    // the visible straight walls face along the sweep, so they'd glint evenly along their whole
-    // length, washing them out and greying dark prints. It fades in from each corner's ends.
-    float2 split = rimLight + slabShift / shiftLength;
-    float2 halfway = split / max(length(split), 0.001);
-    float curve = saturate(4.0 * abs(wallNormal.x * wallNormal.y));
-    float sparkle = glint * curve * pow(saturate(dot(wallNormal, halfway)), 12.0);
-    color += (1.0h - color) * half(saturate(sparkle));
+    // The wall reflects the room around it, as the face does. Its normal turns with the plane,
+    // so the reflection slides around a corner and fades as the cover turns flat, and a wall
+    // seen edge-on reflects more, as glass does. The room is a large light above and behind,
+    // on the light's side, over a ceiling brighter than the floor, so the top corner on the
+    // light's side catches it and the bottom corner stays dark.
+    float3 wall = float3(wallNormal, 0.0);
+    float3 turnAxis = float3(axis, 0.0);
+    float3 n = wall * cosine
+        + float3(0.0, 0.0, axis.x * wallNormal.y - axis.y * wallNormal.x) * sine
+        + turnAxis * dot(turnAxis, wall) * (1.0 - cosine);
+    float facingView = saturate(n.z);
+    float3 reflected = float3(2.0 * facingView * n.xy, 2.0 * facingView * n.z - 1.0);
+    float fresnel = 0.04 + 0.96 * pow(1.0 - facingView, 5.0);
+    float lobe = pow(saturate(dot(reflected, normalize(float3(light, -0.3)))), 3.0);
+    float ceiling = smoothstep(-0.1, 0.7, -reflected.y);
+    float sheen = saturate(4.0 * glint * fresnel * (lobe + 0.3 * ceiling));
+    // The face's coating tints it the same way.
+    float3 tint = mix(float3(1.0), thinFilm(3.0 * (1.0 - facingView) + 2.0 * dot(reflected.xy, light) + 0.45),
+                      saturate(iridescence) * 0.7);
+    color += (1.0h - color) * half3(sheen * tint);
     return half4(color, 1.0h) * (sample.a * half(coverage));
 }
 
@@ -112,11 +128,6 @@ static half4 slabEdge(float2 position, float2 local, SwiftUI::Layer layer, float
 static half3 faceColor(SwiftUI::Layer layer, float2 layerOrigin, float2 local, float2 size, float cornerRadius) {
     half4 sample = layer.sample(layerOrigin + insideRoundedRect(local, size, cornerRadius, 0.75));
     return sample.rgb / max(sample.a, 0.001h);
-}
-
-// Thin-film interference: a soap-bubble hue that cycles as the optical path `t` changes.
-static float3 thinFilm(float t) {
-    return 0.5 + 0.5 * cos(6.2831853 * (t + float3(0.0, 0.33, 0.67)));
 }
 
 // A shallow glass lens over the cover itself. No time input or idle render loop.
@@ -178,7 +189,8 @@ static float3 thinFilm(float t) {
     // The artwork brings its own antialiased silhouette.
     half faceAlpha = original.a;
     half4 edge = faceAlpha < 1.0h
-        ? slabEdge(position, local, layer, size, cornerRadius, slabShift, slabShade, slabGlint, rimLight, pixelScale)
+        ? slabEdge(position, local, layer, size, cornerRadius, slabShift, slabShade, slabGlint, rimLight,
+                   light, axis, sine, cosine, iridescence, pixelScale)
         : half4(0.0h);
     if (faceAlpha <= 0.0h) return edge;
 
