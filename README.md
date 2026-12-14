@@ -17,6 +17,10 @@ The UI aims to be minimal and familiar to SoundCloud users, and favors music
 discovery over engagement. As such, discovery features like Related Tracks are
 made prominent, while engagement features like Fans are omitted.
 
+## Demo
+
+https://github.com/user-attachments/assets/af0cc49f-d782-40a1-84b5-749c88a87254
+
 ## Features
 
 - 📻 Stations that start without interrupting playback, and seamless navigation
