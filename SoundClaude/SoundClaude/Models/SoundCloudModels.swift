@@ -465,9 +465,13 @@ struct SoundCloudReleaseInfo: Sendable, Equatable {
     let cLine: String?
 
     init?(label: String?, releaseDate: String?, pLine: String?, cLine: String?) {
+        // The API prefixes P/C lines with "℗"/"©" even when the line itself is
+        // empty, so require actual content rather than just non-whitespace.
         func nonempty(_ value: String?) -> String? {
-            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed?.isEmpty == false ? trimmed : nil
+            guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  trimmed.unicodeScalars.contains(where: CharacterSet.alphanumerics.contains)
+            else { return nil }
+            return trimmed
         }
         self.label = nonempty(label)
         self.releaseDate = releaseDate.flatMap { try? Date($0, strategy: .iso8601) }
