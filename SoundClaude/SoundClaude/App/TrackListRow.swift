@@ -164,35 +164,15 @@ struct TrackListRow: View {
             handoff: artworkHandoff
         )
         if isInteractive {
-            let isPlaybackActive = isPlaybackActive
-            Button(action: playOrPauseTrack) {
-                artwork.overlay {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: Self.artworkCornerRadius)
-                            .fill(.black.opacity(0.45))
-                        ZStack {
-                            Image(systemName: isPlaybackActive ? "pause.fill" : "play.fill")
-                                .font(.system(size: isCompact ? 19 : 22, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .opacity(0.9)
-                                .id(isPlaybackActive)
-                                .transition(reduceMotion ? .identity : .scale(scale: 0.01).combined(with: .opacity))
-                        }
-                        .animation(
-                            reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6),
-                            value: isPlaybackActive
-                        )
-                    }
-                    .opacity(isHovering && track.access != .protected ? 1 : 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-            }
-            .artworkPlayButtonStyle(isProtected: track.access == .protected)
-            .disabled(track.access == .protected)
+            TrackArtworkPlayButton(
+                track: track,
+                artwork: artwork,
+                isPlaybackActive: isPlaybackActive,
+                showsOverlay: isHovering,
+                isCompact: isCompact,
+                action: playOrPauseTrack
+            )
             .onContentHover { isHoveringArtwork = $0 }
-            .contentHelp(isPlaybackActive ? "Pause" : "Play")
-            .accessibilityLabel("\(isPlaybackActive ? "Pause" : "Play"): \(track.title)")
         } else {
             artwork
         }
@@ -384,6 +364,47 @@ private struct ProtectedTrackArtwork: ViewModifier {
             // Multiplying by gray matches a 35% black overlay without needing the artwork's shape.
             .colorMultiply(isProtected && colorScheme == .dark ? Color(white: 0.65) : .white)
             .opacity(isProtected ? protectedTrackOpacity : 1)
+    }
+}
+
+struct TrackArtworkPlayButton: View {
+    let track: SoundCloudTrack
+    let artwork: TrackArtworkView
+    let isPlaybackActive: Bool
+    let showsOverlay: Bool
+    var isCompact = false
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            artwork.overlay {
+                ZStack {
+                    artwork.shape
+                        .fill(.black.opacity(0.45))
+                    ZStack {
+                        Image(systemName: isPlaybackActive ? "pause.fill" : "play.fill")
+                            .font(.system(size: isCompact ? 19 : 22, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .opacity(0.9)
+                            .id(isPlaybackActive)
+                            .transition(reduceMotion ? .identity : .scale(scale: 0.01).combined(with: .opacity))
+                    }
+                    .animation(
+                        reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6),
+                        value: isPlaybackActive
+                    )
+                }
+                .opacity(showsOverlay && track.access != .protected ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .artworkPlayButtonStyle(isProtected: track.access == .protected)
+        .disabled(track.access == .protected)
+        .contentHelp(isPlaybackActive ? "Pause" : "Play")
+        .accessibilityLabel("\(isPlaybackActive ? "Pause" : "Play"): \(track.title)")
     }
 }
 

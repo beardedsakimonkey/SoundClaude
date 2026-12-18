@@ -59,7 +59,7 @@ struct ArtistCommentsView: View {
                             ArtistCommentRow(
                                 comment: comment,
                                 track: track,
-                                artworkLoader: model.artworkLoader,
+                                playbackModel: model,
                                 onSelectTrack: onSelectTrack,
                                 onSelectArtist: onSelectArtist
                             )
@@ -142,8 +142,8 @@ struct ArtistCommentsView: View {
 struct ArtistCommentRow: View {
     let comment: SoundCloudComment
     let track: SoundCloudTrack
-    /// Shows the track's artwork beside the comment.
-    var artworkLoader: ArtworkLoader? = nil
+    /// The profile preview omits the artwork and playback controls.
+    var playbackModel: AppModel? = nil
     var bodyLineLimit: Int? = nil
     let onSelectTrack: (SoundCloudTrack) -> Void
     let onSelectArtist: (SoundCloudUser) -> Void
@@ -152,22 +152,8 @@ struct ArtistCommentRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            if let artworkLoader {
-                Button {
-                    onSelectTrack(track)
-                } label: {
-                    TrackArtworkView(
-                        artworkURL: track.displayArtworkURL,
-                        loader: artworkLoader,
-                        size: 50
-                    )
-                }
-                .buttonStyle(.plain)
-                .prefetch(.track(track))
-                .contentHelp(track.title)
-                // The title links to the same page.
-                .accessibilityHidden(true)
-                .protectedTrackArtwork(track.access == .protected)
+            if let playbackModel {
+                CommentTrackArtwork(track: track, model: playbackModel)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -224,5 +210,41 @@ struct ArtistCommentRow: View {
 
     private var trackOpacity: Double {
         track.access == .protected ? protectedTrackOpacity : 1
+    }
+}
+
+private struct CommentTrackArtwork: View {
+    let track: SoundCloudTrack
+    let model: AppModel
+
+    @State private var isHovering = false
+    @State private var isStartingPlayback = false
+
+    var body: some View {
+        let isCurrent = model.playback[isCurrentTrack: track.urn]
+        let isPlaybackActive = isCurrent ? model.playback.isPlaybackActive : isStartingPlayback
+        TrackArtworkPlayButton(
+            track: track,
+            artwork: TrackArtworkView(
+                artworkURL: track.displayArtworkURL,
+                loader: model.artworkLoader,
+                size: 50
+            ),
+            isPlaybackActive: isPlaybackActive,
+            showsOverlay: isHovering || isPlaybackActive
+        ) {
+            if model.playback[isCurrentTrack: track.urn] {
+                model.playback.togglePlayPause()
+            } else if !isStartingPlayback {
+                isStartingPlayback = true
+                Task {
+                    defer { isStartingPlayback = false }
+                    await model.play(track)
+                }
+            }
+        }
+        .onContentHover { isHovering = $0 }
+        .onChange(of: isCurrent) { isStartingPlayback = false }
+        .protectedTrackArtwork(track.access == .protected)
     }
 }
