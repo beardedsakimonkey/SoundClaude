@@ -165,7 +165,7 @@ import Metal
             if skyCase {
                 uniforms[13].w = 0.045
                 uniforms[14] = SIMD4(0.02, 0.03, 0.04, 0)
-                uniforms[17] = SIMD4(1, 1, 1, 12) // Glow, stars, nebula, time.
+                uniforms[17] = SIMD4(1, 1, 1, 12) // Glow, stars, clouds, time.
             }
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = multisampleColor

@@ -32,14 +32,14 @@ struct PistonSettings: Equatable {
     var groundTileSeams: Float = 1
     var skyGlow: Float = 1 // Afterglow along the horizon in the artwork's hue.
     var skyStars: Float = 1
-    var skyNebula: Float = 1
-    var nebulaRestingBrightness: Float = 0.5 // Nebula brightness without recent bass jumps.
-    var nebulaBassBoost: Float = 1.5 // Brightness a full-strength bass jump adds; zero disables the response.
-    var nebulaJumpSensitivity: Float = 3 // A bass jump of 1 / sensitivity reaches the full boost.
-    var nebulaAttack: Float = 0.08 // Seconds to brighten toward a jump.
-    var nebulaDecay: Float = 0.9 // Seconds to fade after a jump.
-    var nebulaSteadyTime: Float = 0.35 // Seconds before a sustained bass level stops counting as a jump.
-    var nebulaBassCutoff: Float = 250 // Highest frequency in Hz that drives the nebula.
+    var skyClouds: Float = 1
+    var cloudRestingBrightness: Float = 0.5 // Cloud brightness without recent bass jumps.
+    var cloudBassBoost: Float = 1.5 // Brightness a full-strength bass jump adds; zero disables the response.
+    var cloudJumpSensitivity: Float = 3 // A bass jump of 1 / sensitivity reaches the full boost.
+    var cloudAttack: Float = 0.08 // Seconds to brighten toward a jump.
+    var cloudDecay: Float = 0.9 // Seconds to fade after a jump.
+    var cloudSteadyTime: Float = 0.35 // Seconds before a sustained bass level stops counting as a jump.
+    var cloudBassCutoff: Float = 250 // Highest frequency in Hz that drives the clouds.
     var backgroundColor = SIMD3<Float>.zero // Plain black backdrop.
     var roughness: Float = 0.21
     var metallic: Float = 0.20
@@ -53,28 +53,21 @@ struct PistonSettings: Equatable {
     // the pistons by default.
     var lightDirection: SIMD3<Float> { SIMD3(0, 0.8 + lightYOffset, 0.7 + lightZOffset) }
 
-    // Extracted artwork accents have a maximum channel of at least 0.75.
-    // Preserve their brightness, but let transitions to the black fallback dim.
-    private func accentStrength(_ accent: ArtworkAccent) -> Float {
-        Float(min(1, max(0, max(accent.red, accent.green, accent.blue) / 0.75)))
-    }
-
-    /// The artwork hue in linear RGB, fading to black with dark accents.
-    func skyAccentColor(for accent: ArtworkAccent) -> SIMD3<Float> {
+    /// Derive both linear lighting colors from the same artwork transition.
+    func lightingColors(for accent: ArtworkAccent) -> (sky: SIMD3<Float>, light: SIMD3<Float>) {
         func linear(_ value: Double) -> Float {
             let c = Float(value)
             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
         }
         let color = SIMD3(linear(accent.red), linear(accent.green), linear(accent.blue))
-        return color / max(color.max(), 0.000001) * accentStrength(accent)
-    }
-
-    /// The artwork hue at unit luminance, blended toward white by the light tint.
-    func lightColor(for accent: ArtworkAccent) -> SIMD3<Float> {
-        let color = skyAccentColor(for: accent)
-        let luminance = simd_dot(color, SIMD3(0.2126, 0.7152, 0.0722))
-        guard luminance > 0 else { return .zero }
-        return simd_mix(.one, color / luminance, SIMD3(repeating: lightTint)) * accentStrength(accent)
+        // Artwork accents peak at 0.75 or higher. Fade both colors toward black
+        // when the transition falls below that threshold.
+        let strength = Float(min(1, max(0, max(accent.red, accent.green, accent.blue) / 0.75)))
+        let sky = color / max(color.max(), 0.000001) * strength
+        let luminance = simd_dot(sky, SIMD3(0.2126, 0.7152, 0.0722))
+        guard luminance > 0 else { return (sky, .zero) }
+        let light = simd_mix(.one, sky / luminance, SIMD3(repeating: lightTint)) * strength
+        return (sky, light)
     }
 
     func twistAngle(height: Float) -> Float {
@@ -83,15 +76,15 @@ struct PistonSettings: Equatable {
     }
 }
 
-/// Brightens the nebula on jumps in bass level, then lets it fade while the level
+/// Brightens the clouds on jumps in bass level, then lets them fade while the level
 /// holds steady or falls, rather than tracking every change in amplitude.
-struct NebulaPulse {
+struct CloudPulse {
     private(set) var envelope: Float = 0
     // A slow follower of the bass level; jumps are measured above it.
     private var baseline: Float = 0
 
     mutating func advance(delta: Float, bands: [Float], settings: PistonSettings) {
-        let count = min(bands.count, SpectrumAnalyzer.bandCount(below: Double(settings.nebulaBassCutoff)))
+        let count = min(bands.count, SpectrumAnalyzer.bandCount(below: Double(settings.cloudBassCutoff)))
         guard count > 0 else { return }
         let level = bands[..<count].reduce(Float(0)) { sum, value in
             sum + (value.isFinite ? min(1, max(0, value)) : 0)
@@ -99,13 +92,13 @@ struct NebulaPulse {
         func follow(_ value: inout Float, to target: Float, seconds: Float) {
             value += (target - value) * (seconds > 0 ? 1 - exp(-delta / seconds) : 1)
         }
-        let jump = min(1, max(0, level - baseline) * settings.nebulaJumpSensitivity)
-        follow(&envelope, to: jump, seconds: jump > envelope ? settings.nebulaAttack : settings.nebulaDecay)
-        follow(&baseline, to: level, seconds: settings.nebulaSteadyTime)
+        let jump = min(1, max(0, level - baseline) * settings.cloudJumpSensitivity)
+        follow(&envelope, to: jump, seconds: jump > envelope ? settings.cloudAttack : settings.cloudDecay)
+        follow(&baseline, to: level, seconds: settings.cloudSteadyTime)
     }
 
     func brightness(_ settings: PistonSettings) -> Float {
-        settings.nebulaRestingBrightness + settings.nebulaBassBoost * envelope
+        settings.cloudRestingBrightness + settings.cloudBassBoost * envelope
     }
 }
 
@@ -123,7 +116,7 @@ struct PistonSimulation {
     static let segmentLength: Float = 0.115
     private(set) var heights = [Float](repeating: 0.8, count: count)
     private(set) var positions: [SIMD4<Float>] = []
-    private(set) var nebula = NebulaPulse()
+    private(set) var cloudPulse = CloudPulse()
     private var previous: [SIMD4<Float>] = []
     private var accumulator = 0.0
 
@@ -164,7 +157,7 @@ struct PistonSimulation {
     mutating func advance(delta: Double, bands: [Float]) {
         guard delta.isFinite, delta > 0 else { return }
         accumulator += min(delta, 1.0 / 15)
-        nebula.advance(delta: Float(min(delta, 1.0 / 15)), bands: bands, settings: settings)
+        cloudPulse.advance(delta: Float(min(delta, 1.0 / 15)), bands: bands, settings: settings)
         let targets: [Float] = (0..<Self.count).map { piston in
             let lower = piston * bands.count / Self.count
             let upper = (piston + 1) * bands.count / Self.count

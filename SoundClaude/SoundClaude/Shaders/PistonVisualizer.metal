@@ -12,13 +12,13 @@ struct PistonUniforms {
     float4 baseColor; // linear RGB, metallic
     float4 finish; // reflection strength, edge softness, neutral rope glow, bloom strength
     float4 groundColor; // linear RGB, unused
-    float4 skyAccentColor; // linear RGB artwork hue, unused
+    float4 skyAccentColor; // encoded RGB artwork hue, unused
     float4 lightColor; // linear RGB scene light tint with unit luminance, unused
     float4 groundAppearance; // highlight strength, softness, fog start, fog density
     float4 fogColor; // encoded RGB matching the sky backdrop, unused
     float4 lightDirection; // world-space direction toward the scene light, unused
     float4 target; // world-space point the camera orbits, unused
-    float4 sky; // horizon glow, star brightness, nebula strength, time in seconds
+    float4 sky; // horizon glow, star brightness, cloud strength, time in seconds
     float4 groundDetail; // reflection strength, rope light strength, tile seam strength, rope length
 };
 struct PistonVertex {
@@ -81,35 +81,107 @@ static float pistonEnergy(constant PistonUniforms &u) {
     float4 high = saturate((u.heights[1] - 0.8) / u.stripes.w);
     return (dot(low, float4(1)) + dot(high, float4(1))) / 8;
 }
-// A night sky for a world-space direction, added over the backdrop color:
-// an afterglow behind the pistons in the artwork's hue, a drifting nebula
-// lane and stars. Like the scene lighting, it fades out without an accent.
-// The floor reflects and fogs toward the plain version, without `detailed`.
-static float3 pistonSky(float3 d, bool detailed, constant PistonUniforms &u) {
-    float presence = dot(u.lightColor.rgb, float3(0.2126, 0.7152, 0.0722));
+// Keep the long slopes of the original ridges. Round just the ends of each
+// slope and bias the spacing to give the dunes a steeper leeward face.
+// Return both height and slope along the horizon for consistent side lighting.
+static float2 pistonDune(float2 p, float2 tangent) {
+    float3 c = float3(floor(p), 4.7);
+    float2 f = fract(p);
+    tangent *= 0.55 + 0.9 * f;
+    f *= 0.55 + 0.45 * f;
+    float2 edge = max(0.12 - min(f, 1.0 - f), 0.0);
+    tangent *= (1.0 - edge / 0.12) / 0.88;
+    f = (f - 0.06 + sign(0.5 - f) * edge * edge / 0.24) / 0.88;
+    float a = pistonHash(c);
+    float b = pistonHash(c + float3(1, 0, 0));
+    float low = mix(a, b, f.x);
+    float e = pistonHash(c + float3(0, 1, 0));
+    float g = pistonHash(c + float3(1, 1, 0));
+    float high = mix(e, g, f.x);
+    float2 gradient = float2(mix(b - a, g - e, f.y), high - low);
+    return float2(mix(low, high, f.y), dot(gradient, tangent));
+}
+
+// Roll the surface normal from camera-facing at the foot to upward at
+// the ridge. Broad skylight keeps the shaded slopes visible.
+static float pistonHillLight(float elevation, float height, float slope, float side) {
+    float rise = smoothstep(0.0, height, elevation);
+    float3 normal = normalize(float3(-0.55 * slope * rise, rise, 1.0 - rise));
+    float3 light = normalize(float3(side, 0.8, 0.12));
+    return 0.5 + 0.5 * dot(normal, light);
+}
+
+// The light has unit luminance except during a transition to black.
+static float pistonLightStrength(constant PistonUniforms &u) {
+    return dot(u.lightColor.rgb, float3(0.2126, 0.7152, 0.0722));
+}
+
+// The floor reflects the dunes and fades into the same low mist as the sky.
+static float3 pistonSky(float3 d, bool detailed, float blur, constant PistonUniforms &u) {
+    float presence = pistonLightStrength(u);
     if (presence <= 0 || u.sky.x + u.sky.y + u.sky.z <= 0) return float3(0);
     float3 accent = u.skyAccentColor.rgb;
-    float3 companion = mix(accent.gbr, accent, 0.45);
     float elevation = max(d.y, 0.0);
-    // Brightest behind the pistons, so orbiting reveals a darker side.
-    float2 heading = d.xz / max(length(d.xz), 0.0001);
-    float facing = 0.5 - 0.5 * heading.y;
+    // A low, off-axis afterglow lights the dust and the windward dune faces.
+    float3 sunset = normalize(float3(-0.62, -0.055, -1.0));
+    float alignment = dot(d, sunset);
+    float facing = 0.5 + 0.5 * alignment;
     float pulse = 0.8 + 0.45 * pistonEnergy(u);
-    float3 color = float3(0.012, 0.017, 0.034) * (1 - 0.7 * elevation);
-    color += mix(companion, accent, facing) * exp(-elevation * mix(9.0, 4.5, facing))
-        * mix(0.06, 0.17, facing) * pulse;
-    color += mix(accent, float3(1), 0.3) * exp(-elevation * 30.0) * mix(0.03, 0.08, facing) * pulse;
+    // The artwork sets the hue throughout the environment. Lift the lightest
+    // dust and cloud edges toward white without introducing a second palette.
+    float3 dusk = mix(accent, float3(1), 0.12);
+    float3 haze = mix(accent, float3(1), 0.34);
+    float3 sand = float3(0.012) + dusk * 0.048;
+    constexpr float valleyMist = 0.35;
+    float3 mist = sand + haze * (0.13 * pulse * valleyMist);
+    if (elevation == 0) return mist * u.sky.x * presence;
+    // Let the longer optical path near the horizon change brightness only.
+    float airMass = rsqrt(elevation * elevation + 0.015);
+    float transmission = exp(-0.20 * airMass);
+    float rayleigh = 0.75 * (1.0 + alignment * alignment);
+    float dust = 0.065 * pow(max(0.1, 1.36 - 1.2 * alignment), -1.5);
+    float3 color = float3(0.005) + dusk * 0.014;
+    color += dusk * (1.0 - transmission) * rayleigh * 0.095;
+    color += dusk * exp(-elevation * 5.2) * mix(0.12, 0.26, facing);
+    color += haze * transmission * exp(-elevation * 8.0) * (0.22 + 0.56 * dust) * pulse;
     color *= u.sky.x;
+
+    float clearSky = smoothstep(0.04, 0.34, elevation);
+    constexpr float height = 0.5;
+    if (elevation < 0.21 * height + blur && u.sky.x > 0) {
+        float2 heading = normalize(d.xz);
+        float span = 0.085 + 0.11 * abs(heading.x);
+        float2 tangent = float2(-heading.y, heading.x);
+        float2 farDune = pistonDune(heading * 5.5 + 3.2, tangent);
+        float2 nearDune = pistonDune(heading * 7.0 + 17.1, tangent);
+        float farHeight = height * (0.012 + span * farDune.x);
+        float nearHeight = height * (0.008 + span * 0.58 * nearDune.x);
+        float side = dot(tangent, sunset.xz);
+        float farLight = pistonHillLight(elevation, farHeight, farDune.y, side);
+        float nearLight = pistonHillLight(elevation, nearHeight, nearDune.y, side);
+        float farMask = smoothstep(-blur, blur, farHeight - elevation);
+        float nearMask = smoothstep(-blur, blur, nearHeight - elevation);
+        float3 distant = dusk * 0.10 + haze * (0.035 + 0.095 * farLight);
+        color = mix(color, distant * u.sky.x, farMask * (0.84 - 0.16 * dust));
+        float3 foreground = sand + dusk * (0.10 * nearLight - 0.04);
+        color = mix(color, foreground * u.sky.x, nearMask);
+        clearSky *= (1 - farMask) * (1 - nearMask);
+    }
+    color = mix(color, mist * u.sky.x, exp(-elevation / (0.012 + 0.055 * valleyMist)));
     if (detailed) {
-        float clearSky = smoothstep(0.02, 0.3, elevation);
-        // A tilted lane of slowly drifting cloud crosses the sky.
-        float lane = exp(-pow(dot(d, normalize(float3(-0.5, 0.8, 0.25))) * 2.4, 2.0));
-        float3 q = d * 2.6 + float3(0.013, 0.004, 0.009) * u.sky.w;
-        float cloud = pistonNoise(q) * 0.5 + pistonNoise(q * 2.1 + 5.2) * 0.27
-            + pistonNoise(q * 4.3 + 9.7) * 0.15 + pistonNoise(q * 8.9 + 2.3) * 0.08;
-        float wisps = smoothstep(0.36, 0.8, cloud);
-        float3 cloudColor = mix(companion, accent, pistonNoise(q * 0.8 + 13.1));
-        color += cloudColor * wisps * (0.3 * lane + 0.03) * clearSky * u.sky.z;
+        if (u.sky.z > 0 && elevation < 0.5) {
+            float phase = u.sky.w * (2.0 * M_PI_F / 3600.0);
+            float3 q = d * float3(3.5, 28.0, 3.5) + float3(cos(phase * 5), 0, sin(phase * 5));
+            q.y += 1.6 * pistonNoise(q * 0.45);
+            float vapor = 0.52 * pistonNoise(q) + 0.27 * pistonNoise(q * 2.3)
+                + 0.14 * pistonNoise(q * 5.7) + 0.07 * pistonNoise(q * 10.9);
+            float wisps = smoothstep(0.45, 0.77, vapor) * (1 - smoothstep(0.12, 0.47, elevation));
+            float density = wisps * clearSky * u.sky.z / (1 + u.sky.z);
+            float edge = 1 - smoothstep(0.56, 0.77, vapor);
+            color = mix(color, dusk * 0.12, density * 0.8);
+            color += haze * density * (0.09 + edge * (0.32 + dust));
+            clearSky *= 1 - density;
+        }
         // One star at most per cell of a lattice crossed by the unit sphere.
         // Stars off the sphere show only their dimmer edge, varying their size.
         float3 p = d * 64.0;
@@ -118,14 +190,16 @@ static float3 pistonSky(float3 d, bool detailed, constant PistonUniforms &u) {
             pistonHash(cell), pistonHash(cell + 17.3), pistonHash(cell + 41.9));
         // Keep each star at least a pixel wide, at constant total brightness.
         float pixel = 64.0 * 0.952 / max(u.viewport.y, 1.0);
-        float radius = max(0.055, pixel * 1.1);
-        float3 offset = p - center;
-        float star = exp(-dot(offset, offset) / (radius * radius)) * pow(0.055 / radius, 2.0);
         float seed = pistonHash(cell + 73.1);
+        float size = 0.032 + 0.037 * seed;
+        float radius = max(size, pixel);
+        float3 offset = p - center;
+        float star = exp(-dot(offset, offset) / (radius * radius)) * pow(size / radius, 2.0);
         float magnitude = 0.18 + 1.6 * pow(seed, 7.0);
-        float twinkle = 0.72 + 0.28 * sin(u.sky.w * (0.7 + 2.6 * seed) + seed * 40.0);
-        float3 starColor = mix(float3(1), mix(float3(0.7, 0.82, 1), float3(1, 0.84, 0.7), seed), 0.6);
-        color += starColor * star * magnitude * twinkle * (0.6 + 0.9 * lane * wisps) * clearSky * u.sky.y;
+        float twinkle = 0.93 + 0.07 * sin(u.sky.w * (0.7 + 2.6 * seed) + seed * 40.0);
+        float3 starColor = mix(float3(1), mix(float3(0.7, 0.82, 1), float3(1, 0.79, 0.61), pistonHash(cell + 8.1)), 0.8);
+        float cluster = smoothstep(0.26, 0.8, pistonNoise(d * 8.0));
+        color += mix(starColor, haze, 0.22) * star * magnitude * twinkle * (0.32 + 0.58 * cluster) * clearSky * u.sky.y;
     }
     return color * presence;
 }
@@ -419,10 +493,12 @@ fragment PistonFragment pistonVisualizerFragment(
         float2 ndc = in.position.xy / u.viewport.xy * float2(2, -2) + float2(-1, 1);
         float3 direction = pistonWorldDirection(
             normalize(float3(ndc.x * u.camera.x / 2.1, ndc.y / 2.1, -1)), u);
-        float3 sky = pistonSky(direction, true, u);
+        float3 sky = pistonSky(direction, true, 0.95 / max(u.viewport.y, 1.0), u);
         // A disabled sky leaves the pass transparent over the backdrop.
         float cover = any(sky > 0) ? 1.0 : 0.0;
-        float4 surface = float4(saturate(u.fogColor.rgb + sky) * cover, cover);
+        // Static sub-code-value dither breaks up bands in the dark gradient.
+        float grain = (pistonHash(float3(floor(in.position.xy), 0.7)) - 0.5) / 255.0;
+        float4 surface = float4(saturate(u.fogColor.rgb + sky + grain * saturate(u.sky.x)) * cover, cover);
         return {surface, 1};
     }
     if (u.ropes.w > 3.5) {
@@ -463,17 +539,16 @@ fragment PistonFragment pistonVisualizerFragment(
         float3 light = normalize(pistonRotate(u.lightDirection.xyz, u.camera.y, u.camera.z));
         float3 view = normalize(-ray);
         float diffuse = max(0.0, dot(n, light));
-        // Keep the broad light pool fixed on the floor as the camera orbits,
-        // shifted toward the light's side of the scene.
-        float2 poolCenter = u.lightDirection.xz / u.lightDirection.y * 1.2;
-        float2 poolOffset = (floorPosition - poolCenter) / float2(11, 7);
-        float pool = exp(-dot(poolOffset, poolOffset));
         float exponent = mix(64.0, 4.0, saturate(u.groundAppearance.y));
         float specular = pow(max(0.0, dot(n, normalize(light + view))), exponent);
         float3 groundTint = u.groundColor.rgb / float3(0.19, 0.21, 0.24);
-        float3 ambient = 0.032 * groundTint * u.lightColor.rgb;
-        float3 diffuseColor = u.groundColor.rgb * diffuse * pool * u.lightColor.rgb;
-        float3 highlight = u.groundAppearance.x * groundTint * specular * pool * u.lightColor.rgb;
+        // The open sky illuminates the entire plane, including cast shadows.
+        // Only the ropes and contact shadows depend on distance to the pistons.
+        float presence = pistonLightStrength(u);
+        float3 skyFill = mix(float3(1), u.skyAccentColor.rgb, 0.55) * presence * u.sky.x;
+        float3 ambient = 0.032 * groundTint * u.lightColor.rgb + 0.38 * u.groundColor.rgb * skyFill;
+        float3 diffuseColor = u.groundColor.rgb * diffuse * u.lightColor.rgb * (1 - 0.45 * saturate(u.sky.x));
+        float3 highlight = u.groundAppearance.x * groundTint * specular * u.lightColor.rgb;
         // Approximate each cap's ambient occlusion with a soft footprint.
         // Raised caps cast a wider, weaker patch; low caps darken contact areas.
         float occlusion = 0;
@@ -483,6 +558,9 @@ fragment PistonFragment pistonVisualizerFragment(
             float2 offset = floorPosition - float2((float(piston) - 3.5) * 1.85, 0);
             float radius = 0.75 + gap * 0.4;
             float footprint = exp(-dot(offset, offset) / (radius * radius));
+            // The fixed base meets the floor at radius 0.50.
+            float contact = max(length(offset) - 0.50, 0.0);
+            occlusion += 0.9 * exp(-contact * 14.0);
             occlusion += footprint * 0.72 / (1.0 + gap * gap * 0.65);
         }
         float visibility = exp(-occlusion);
@@ -499,7 +577,10 @@ fragment PistonFragment pistonVisualizerFragment(
             * saturate(u.groundDetail.z);
         float seam = max(seams.x, seams.y) * tileDetail;
         float polish = 1 - (0.35 * pistonHash(float3(floor(tile), 3.7)) + 0.6 * seam) * tileDetail;
-        floorColor *= 1 - 0.6 * seam;
+        float grain = pistonNoise(float3(tile * float2(12, 38), 1.7)) - 0.5;
+        float textureFade = 1 - smoothstep(0.2, 0.8, max(tileFootprint.x * 12, tileFootprint.y * 38));
+        polish = saturate(polish + grain * 0.09 * textureFade);
+        floorColor *= (1 - 0.6 * seam) * (1 + 0.055 * grain * textureFade);
         // Each ring of glowing ropes lights the floor below it. Raised ropes
         // spread a wider, fainter pool.
         float3 ropeLight = float3(0);
@@ -518,15 +599,17 @@ fragment PistonFragment pistonVisualizerFragment(
         float3 worldRay = pistonWorldDirection(normalize(ray), u);
         float mirror = (0.04 + 0.96 * pow(1 - saturate(-worldRay.y), 5.0))
             * saturate(u.groundDetail.x * polish);
-        float3 reflection = pistonSky(float3(worldRay.x, -worldRay.y, worldRay.z), false, u);
+        float3 reflectedSky = pistonSky(float3(worldRay.x, -worldRay.y, worldRay.z), false, 0.009, u);
+        float3 reflection = reflectedSky;
         if (u.groundDetail.x > 0) {
             constexpr sampler reflectionFilter(filter::linear, address::clamp_to_edge);
-            // Smear the blurred mirror image vertically, like a wet street.
+            // Distant reflections spread farther on the less polished slabs.
+            float spread = mix(0.003, 0.011, smoothstep(3.0, 23.0, distance)) * (1.5 - 0.5 * polish);
             float4 mirrored = float4(0);
             const float weights[5] = {0.12, 0.23, 0.3, 0.23, 0.12};
             for (int tap = 0; tap < 5; ++tap) {
                 mirrored += weights[tap] * floorReflection.sample(
-                    reflectionFilter, uv + float2(0, float(tap - 2) * 0.007));
+                    reflectionFilter, uv + float2(0, float(tap - 2) * spread));
             }
             reflection = reflection * (1 - saturate(mirrored.a)) + mirrored.rgb;
         }
@@ -544,7 +627,9 @@ fragment PistonFragment pistonVisualizerFragment(
         float4 clearFloor = float4(floorColor * floorAlpha, floorAlpha);
         // The sky at this pixel's heading on the horizon, as its own pass draws it.
         float3 horizon = normalize(float3(worldRay.x, 0, worldRay.z) + float3(0, 0, 0.000001));
-        float4 fog = float4(saturate(u.fogColor.rgb + pistonSky(horizon, false, u)), 1);
+        // Keep the broad sky reflection through the fog as the floor detail fades.
+        float3 fogLight = mix(pistonSky(horizon, false, 0.009, u), reflectedSky, mirror);
+        float4 fog = float4(saturate(u.fogColor.rgb + fogLight), 1);
         float4 foggedFloor = mix(fog, clearFloor, transmission);
         return {foggedFloor, depth};
     }
@@ -638,18 +723,25 @@ fragment PistonFragment pistonVisualizerFragment(
         float3 tint = mix(metalColor, u.stripeColor.rgb, stripe);
         float roughness = clamp(u.metalColor.w + mix(endFace ? 0.08 : 0.0, 0.20, base)
                                 + stripe * 0.16, 0.08, 1.0);
+        // Fine lathe marks follow the moving shaft and run in rings on the caps.
+        float toolPath = (endFace ? radialDistance : in.stripeHeight) * 58.0;
+        float machining = sin(toolPath * 6.2831853) * (1 - smoothstep(0.16, 0.5, fwidth(toolPath)));
+        roughness = clamp(roughness + machining * 0.022 * (1 - stripe), 0.08, 1.0);
         float metallic = mix(u.baseColor.w, min(u.baseColor.w, 0.25), stripe);
         float3 view = normalize(in.eye);
         float3 reflection = reflect(-view, n);
-        float3 worldReflection = float3(
-            dot(reflection, pistonRotate(float3(1, 0, 0), u.camera.y, u.camera.z)),
-            dot(reflection, cylinderAxis),
-            dot(reflection, pistonRotate(float3(0, 0, 1), u.camera.y, u.camera.z)));
+        float3 worldReflection = pistonWorldDirection(reflection, u) * up;
         float nv = max(dot(n, view), 0.0);
         float3 f0 = mix(float3(0.04), tint, metallic);
         float3 fresnel = f0 + (max(float3(1 - roughness), f0) - f0) * pow(1 - nv, 5.0);
-        float3 environment = pistonStudio(worldReflection, roughness, u.lightColor.rgb) * fresnel
-            * (1 - 0.4 * roughness) * u.finish.x;
+        float3 radiance = pistonStudio(worldReflection, roughness, u.lightColor.rgb);
+        if (u.sky.x > 0 && worldReflection.y > -0.05 && u.finish.x > 0) {
+            // Filter the skyline by the finish and decode its display-space tint.
+            float3 sky = pistonSky(worldReflection, false, 0.003 + 0.07 * roughness * roughness, u);
+            float3 linearSky = pow(max(sky, 0.0), float3(2.2));
+            radiance += linearSky * 3.2 * smoothstep(-0.05, 0.02, worldReflection.y);
+        }
+        float3 environment = radiance * fresnel * (1 - 0.4 * roughness) * u.finish.x;
         float centerX = in.receiver.x - in.cylinderPosition.x;
         uint piston = uint(clamp(round(centerX / 1.85 + 3.5), 0.0, 7.0));
         if (u.finish.x > 0) {
@@ -678,7 +770,8 @@ fragment float4 pistonBloomFragment(PistonBloomVertex in [[stage_in]],
                                     texture2d<float> bloom [[texture(0)]]) {
     constexpr sampler linearSampler(filter::linear, address::clamp_to_edge);
     // Keep RGB within alpha, including where the floor fades into the backdrop.
-    float3 emission = saturate(bloom.sample(linearSampler, in.uv).rgb * 2.0);
+    float3 glow = max(bloom.sample(linearSampler, in.uv).rgb * 2.0, 0.0);
+    float3 emission = glow * rsqrt(1.0 + glow * glow);
     float alpha = max(emission.r, max(emission.g, emission.b));
     return float4(emission, alpha);
 }

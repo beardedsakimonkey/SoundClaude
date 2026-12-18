@@ -177,8 +177,9 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         uniforms.append(SIMD4<Float>(pistonSettings.reflectionStrength, pistonSettings.edgeSoftness,
                                      pistonSettings.neutralRopeGlow, pistonSettings.bloomStrength))
         uniforms.append(SIMD4<Float>(pistonSettings.groundColor, 0))
-        uniforms.append(SIMD4<Float>(pistonSettings.skyAccentColor(for: displayedArtworkAccent), 0))
-        uniforms.append(SIMD4<Float>(pistonSettings.lightColor(for: displayedArtworkAccent), 0))
+        let colors = pistonSettings.lightingColors(for: displayedArtworkAccent)
+        uniforms.append(SIMD4<Float>(VisualizerGrade.sRGBEncoded(colors.sky), 0))
+        uniforms.append(SIMD4<Float>(colors.light, 0))
         uniforms.append(SIMD4<Float>(pistonSettings.groundHighlightStrength, pistonSettings.groundHighlightSoftness,
                                      pistonSettings.groundFogStart, pistonSettings.groundFogDensity))
         uniforms.append(SIMD4<Float>(VisualizerGrade.sRGBEncoded(pistonSettings.backgroundColor), 0))
@@ -186,7 +187,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         uniforms.append(SIMD4<Float>(pistonCamera.target, 0))
         // Wrap the clock hourly to keep the sky's slow drift precise in a Float.
         uniforms.append(SIMD4<Float>(pistonSettings.skyGlow, pistonSettings.skyStars,
-                                     pistonSettings.skyNebula * pistons.nebula.brightness(pistonSettings),
+                                     pistonSettings.skyClouds * pistons.cloudPulse.brightness(pistonSettings),
                                      Float(now.truncatingRemainder(dividingBy: 3600))))
         uniforms.append(SIMD4<Float>(pistonSettings.groundReflection, pistonSettings.groundRopeLight,
                                      pistonSettings.groundTileSeams, pistonSettings.ropeLength))
@@ -643,8 +644,8 @@ struct PistonCamera: Equatable {
 // Camera projection and orbit limits for the Metal scene.
 enum PistonCameraProjection {
     static let pitchRange: ClosedRange<Float> = -1.8...1.2
-    // Start at the lowest tilt; camera(size:yaw:pitch:zoom:targetHeight:) raises it to the floor clearance.
-    static let defaultCamera = PistonCamera(pitch: pitchRange.lowerBound, zoom: 0.55)
+    // The 0.25 radian projection offset places the horizon just below center.
+    static let defaultCamera = PistonCamera(pitch: -0.32, zoom: 0.55)
 
     // Keep the target above the floor and within reach of the scene.
     static let targetBounds = (low: SIMD3<Float>(-12, -1.65, -12), high: SIMD3<Float>(12, 8, 12))
