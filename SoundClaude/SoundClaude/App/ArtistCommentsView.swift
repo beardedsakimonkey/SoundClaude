@@ -53,7 +53,11 @@ struct ArtistCommentsView: View {
                 .lineLimit(1)
                 .modifier(FadeInOnAppear())
 
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 320), spacing: 24, alignment: .topLeading)],
+                    alignment: .leading,
+                    spacing: 20
+                ) {
                     ForEach(comments) { comment in
                         if let track = comment.track {
                             ArtistCommentRow(
@@ -66,7 +70,10 @@ struct ArtistCommentsView: View {
                             .modifier(FadeInUntilRevealed(hasRevealed: $hasRevealedRows))
                         }
                     }
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
+                LazyVStack {
                     if let errorMessage {
                         VStack(spacing: 8) {
                             Text(errorMessage).foregroundStyle(.secondary)
