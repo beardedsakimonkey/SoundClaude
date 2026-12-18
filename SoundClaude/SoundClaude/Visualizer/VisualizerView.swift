@@ -6,14 +6,6 @@ struct VisualizerView: View {
     let artworkLoader: ArtworkLoader
     let onClose: () -> Void
 
-    private enum Scene: String {
-        case pistons = "Pistons"
-        case afterglow = "Afterglow"
-        case slipstream = "Slipstream"
-    }
-
-    @AppStorage("visualizerScene") private var scene = Scene.pistons
-    @State private var slipstreamSettings = SlipstreamSettings()
     @State private var pistonSettings = PistonSettings()
     @State private var pistonCamera = PistonCameraProjection.defaultCamera
     @State private var orbitTranslation = CGSize.zero
@@ -23,81 +15,56 @@ struct VisualizerView: View {
     @State private var viewportSize = CGSize.zero
 
     var body: some View {
-        Group {
-            switch scene {
-            case .pistons:
-                pistons
-            case .slipstream:
-                SlipstreamView(spectrumBuffer: spectrumBuffer, settings: slipstreamSettings)
-                    .background(.black)
-            case .afterglow:
-                AfterglowView(spectrumBuffer: spectrumBuffer)
-                    .background(.black)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            HStack {
-                Picker("Visualizer", selection: $scene) {
-                    Text("Pistons").tag(Scene.pistons)
-                    Text("Afterglow").tag(Scene.afterglow)
-                    Text("Slipstream").tag(Scene.slipstream)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
-                #if DEBUG
-                if scene == .pistons || scene == .slipstream {
+        pistons
+            .overlay(alignment: .topTrailing) {
+                HStack {
+                    #if DEBUG
                     Button {
                         isShowingControls.toggle()
                     } label: {
-                        Label("\(scene.rawValue) controls", systemImage: "slider.horizontal.3")
+                        Label("Pistons controls", systemImage: "slider.horizontal.3")
                             .labelStyle(.iconOnly)
                     }
                     .buttonStyle(.bordered)
                     .popover(isPresented: $isShowingControls, arrowEdge: .bottom) {
-                        if scene == .slipstream {
-                            slipstreamControls
-                        } else {
-                            pistonControls
-                        }
+                        pistonControls
+                    }
+                    #endif
+                    Button(action: onClose) {
+                        Label("Close visualizer", systemImage: "xmark")
+                            .labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Close visualizer (Escape)")
+                }
+                // The scene is always dark, so match the buttons to it in light mode.
+                .environment(\.colorScheme, .dark)
+                .padding(20)
+            }
+            .accessibilityLabel("Audio visualizer")
+            .accessibilityValue("Pistons")
+            .background {
+                Button("Dismiss visualizer controls or close visualizer") {
+                    if isShowingControls {
+                        isShowingControls = false
+                    } else {
+                        onClose()
                     }
                 }
-                #endif
-                Button(action: onClose) {
-                    Label("Close visualizer", systemImage: "xmark")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.bordered)
-                .help("Close visualizer (Escape)")
+                .keyboardShortcut(.cancelAction)
+                .hidden()
+                .accessibilityHidden(true)
             }
-            // The scene is always dark, so match the buttons to it in light mode.
-            .environment(\.colorScheme, .dark)
-            .padding(20)
-        }
-        .accessibilityLabel("Audio visualizer")
-        .accessibilityValue(scene.rawValue)
-        .background {
-            Button("Dismiss visualizer controls or close visualizer") {
-                if isShowingControls {
-                    isShowingControls = false
-                } else {
-                    onClose()
+            .accessibilityActions {
+                if playback.currentTrack != nil {
+                    Button(playback.isPlaying ? "Pause" : "Play") { playback.togglePlayPause() }
+                    Button("Previous track") { playback.previous() }
+                    Button("Next track") { playback.next() }
                 }
             }
-            .keyboardShortcut(.cancelAction)
-            .hidden()
-            .accessibilityHidden(true)
-        }
-        .accessibilityActions {
-            if playback.currentTrack != nil {
-                Button(playback.isPlaying ? "Pause" : "Play") { playback.togglePlayPause() }
-                Button("Previous track") { playback.previous() }
-                Button("Next track") { playback.next() }
-            }
-        }
-        #if DEBUG
-        .debugViewUpdates("VisualizerView")
-        #endif
+            #if DEBUG
+            .debugViewUpdates("VisualizerView")
+            #endif
     }
 
     private var pistons: some View {
@@ -179,48 +146,6 @@ struct VisualizerView: View {
     }
 
     #if DEBUG
-    private var slipstreamControls: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Slipstream").font(.headline)
-                Spacer()
-                Button("Reset") {
-                    slipstreamSettings = SlipstreamSettings()
-                }
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Motion").font(.subheadline.bold())
-                    tuningSlider("Base speed", value: $slipstreamSettings.speed, range: 0...12)
-                    tuningSlider("Bass speed boost", value: $slipstreamSettings.bassSpeed, range: 0...20)
-                    tuningSlider("Bass and treble response rate", value: $slipstreamSettings.pulseResponse, range: 1...60)
-                    tuningSlider("Spectrum response rate", value: $slipstreamSettings.spectrumResponse, range: 1...60)
-                    Divider()
-                    Text("Tunnel").font(.subheadline.bold())
-                    tuningSlider("Bend", value: $slipstreamSettings.tunnel.bendAmount, range: 0...2)
-                    tuningSlider("Twist", value: $slipstreamSettings.tunnel.twist, range: 0...4)
-                    tuningSlider("Zoom", value: $slipstreamSettings.tunnel.zoom, range: 0.5...3)
-                    tuningSlider("Radius", value: $slipstreamSettings.tunnel.radius, range: 1.5...6)
-                    tuningSlider("Wall contraction", value: $slipstreamSettings.tunnel.contraction, range: 0...3)
-                    tuningSlider("Contour displacement", value: $slipstreamSettings.tunnel.displacement, range: 0...5)
-                    Divider()
-                    Text("Lighting").font(.subheadline.bold())
-                    tuningSlider("Bass brightness gain", value: $slipstreamSettings.tunnel.bassGain, range: 0...8)
-                    tuningSlider("Treble brightness gain", value: $slipstreamSettings.tunnel.trebleGain, range: 0...20)
-                    tuningSlider("Contour width", value: $slipstreamSettings.tunnel.lineWidth, range: 0.002...0.1, format: "%.3f")
-                    tuningSlider("Rail width", value: $slipstreamSettings.tunnel.railWidth, range: 0.005...0.5, format: "%.3f")
-                    tuningSlider("Rail brightness", value: $slipstreamSettings.tunnel.rails, range: 0...3)
-                    tuningSlider("Star brightness", value: $slipstreamSettings.tunnel.stars, range: 0...5)
-                    tuningSlider("Exposure", value: $slipstreamSettings.tunnel.exposure, range: 0.1...5)
-                    tuningSlider("Fog distance", value: $slipstreamSettings.tunnel.fogDistance, range: 1...24)
-                }
-            }
-            .frame(maxHeight: 520)
-        }
-        .padding(20)
-        .frame(width: 320)
-    }
-
     private var pistonControls: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
