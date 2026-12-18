@@ -5,7 +5,7 @@
 SoundClaude is a native macOS SoundCloud client built with SwiftUI and Metal
 using SoundCloud's unofficial website API.
 
-https://github.com/user-attachments/assets/b84d67ff-5bb4-4176-9eba-f2c0da5ac83f
+https://github.com/user-attachments/assets/388c2cad-ca20-458a-adac-376753ccdb5e
 
 ## Features
 
