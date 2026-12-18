@@ -116,6 +116,16 @@ static float pistonLightStrength(constant PistonUniforms &u) {
     return dot(u.lightColor.rgb, float3(0.2126, 0.7152, 0.0722));
 }
 
+// Use only the chromatic part of the light so a fade to black removes the tint.
+static float3 pistonRopeTint(float amount, constant PistonUniforms &u) {
+    return 1.0 + amount * (u.lightColor.rgb - pistonLightStrength(u));
+}
+static float3 pistonRopeColor(uint piston, bool colored, constant PistonUniforms &u) {
+    if (!colored) return 0.65 * pistonRopeTint(0.25, u);
+    float3 palette = 0.55 + 0.45 * cos(float(piston) * 0.47 + float3(0, 2, 4));
+    return palette * pistonRopeTint(0.15, u);
+}
+
 // The floor reflects the dunes and fades into the same low mist as the sky.
 static float3 pistonSky(float3 d, bool detailed, float blur, constant PistonUniforms &u) {
     float presence = pistonLightStrength(u);
@@ -337,9 +347,7 @@ vertex PistonVertex pistonVisualizerVertex(
         surface.w = -1; // Preserve the sphere normal when shading the rope color.
         uint localString = string % stringsPerPiston;
         ropeUV = float2(0, localString % 2 == 0 ? 2.0 : 1.0);
-        color = localString % 2 == 0
-            ? 0.55 + 0.45 * cos(float(piston) * 0.47 + float3(0, 2, 4))
-            : float3(0.65);
+        color = pistonRopeColor(piston, localString % 2 == 0, u);
     } else {
         uint v = local - solidVertices;
         uint segment = v/6;
@@ -372,11 +380,7 @@ vertex PistonVertex pistonVisualizerVertex(
         ropeTangent = length(tangent3) > 0.00001 ? normalize(tangent3) : float3(0, 1, 0);
         ropeUV = float2(sides[v%6], localString % 2 == 0 ? 2.0 : 1.0);
         n = float3(0,0,1);
-        // Alternate each piston's color with a neutral gray around the perimeter.
-        float phase = float(piston)*0.47;
-        color = localString % 2 == 0
-            ? 0.55 + 0.45*cos(phase + float3(0, 2, 4))
-            : float3(0.65);
+        color = pistonRopeColor(piston, localString % 2 == 0, u);
     }
     float4 receiver = float4(0);
     if (local < solidVertices || (isBob && !glowPass)) {
@@ -476,9 +480,8 @@ static float3 pistonRopeReflection(float3 origin, float3 direction, float roughn
         }
         energy[string % 2] += ropeEnergy;
     }
-    float3 color = 0.55 + 0.45 * cos(float(piston) * 0.47 + float3(0, 2, 4));
-    return (color * min(energy.x * 3.0, 4.0)
-        + float3(0.65) * min(energy.y * 3.0, 4.0) * saturate(u.finish.z))
+    return (pistonRopeColor(piston, true, u) * min(energy.x * 3.0, 4.0)
+        + pistonRopeColor(piston, false, u) * min(energy.y * 3.0, 4.0) * saturate(u.finish.z))
         * pistonRopeBrightness(piston, u);
 }
 fragment PistonFragment pistonVisualizerFragment(
@@ -587,8 +590,8 @@ fragment PistonFragment pistonVisualizerFragment(
         for (uint piston = 0; piston < 8; ++piston) {
             float top = u.heights[piston / 4][piston % 4] - 0.055;
             float gap = max(0.0, top - u.groundDetail.w - u.ropes.z);
-            float3 ropeColor = (0.36 * (0.55 + 0.45 * cos(float(piston) * 0.47 + float3(0, 2, 4)))
-                + 0.12 * saturate(u.finish.z)) * pistonRopeBrightness(piston, u);
+            float3 ropeColor = (0.36 * pistonRopeColor(piston, true, u)
+                + 0.12 * pistonRopeTint(0.25, u) * saturate(u.finish.z)) * pistonRopeBrightness(piston, u);
             float2 offset = floorPosition - float2((float(piston) - 3.5) * 1.85, 0);
             float spread = max(0.0, length(offset) - 0.57) / (0.5 + 0.8 * gap);
             ropeLight += ropeColor / ((1 + spread * spread) * (1 + spread * spread) * (1 + 0.9 * gap));
@@ -698,7 +701,8 @@ fragment PistonFragment pistonVisualizerFragment(
         // Emissive color and a pale core stay bright on the unlit side.
         float core = in.surface.w < 0 ? pow(max(0.0, n.z), 8.0)
             : pow(max(0.0, 1.0 - in.uv.x * in.uv.x), 3.0);
-        float3 emissive = in.color * (0.8 + 0.2 * diffuse) + float3(0.24) * core;
+        float3 emissive = in.color * (0.8 + 0.2 * diffuse)
+            + 0.24 * pistonRopeTint(0.05, u) * core;
         shaded = mix(shaded, emissive, in.uv.y > 1.5 ? 1.0 : saturate(u.finish.z));
         shaded *= mix(u.viewport.z, 1.0, in.ropeLift);
     }
