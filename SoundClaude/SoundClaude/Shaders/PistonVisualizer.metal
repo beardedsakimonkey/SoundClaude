@@ -487,10 +487,54 @@ static float3 pistonRopeReflection(float3 origin, float3 direction, float roughn
         + pistonRopeColor(piston, false, u) * min(energy.y * 3.0, 4.0) * saturate(u.finish.z))
         * pistonRopeBrightness(piston, u);
 }
+// Fixed world-space bounds keep the light map stable as the camera moves.
+constant float2 floorLightExtent = float2(12, 6);
+struct FloorLightVertex {
+    float4 position [[position]];
+    float2 offset;
+    float height;
+    float3 energy;
+};
+
+vertex FloorLightVertex pistonFloorLightVertex(
+    uint id [[vertex_id]], uint strand [[instance_id]],
+    const device float4 *points [[buffer(0)]], constant PistonUniforms &u [[buffer(1)]]
+) {
+    // Four midpoint samples along each strand plus its tip.
+    uint part = id / 6;
+    bool tip = part == 4;
+    uint node = strand * 21 + (tip ? 20 : part * 5 + 2);
+    float3 p = points[node].xyz;
+    if (!tip) p = mix(p, points[node + 1].xyz, 0.5);
+    uint piston = strand / uint(u.ropes.y);
+    bool colored = (strand % uint(u.ropes.y)) % 2 == 0;
+    float3 color = pistonRopeColor(piston, colored, u);
+    float power = pistonRopeLift(piston, u) * (colored ? 1.0 : saturate(u.finish.z));
+    power *= tip ? 0.004 : 0.009 * u.groundDetail.w / 4;
+    // Soften near-contact light over a finite area, even when a tip touches down.
+    float h = length(float2(max(0.0, p.y - u.ropes.z), 0.20));
+    const float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1),
+                               float2(-1,1), float2(1,-1), float2(1,1)};
+    float2 offset = corners[id % 6] * (power > 0 ? min(4.0 * h, 5.0) : 0.0);
+    float2 clip = (p.xz + offset) / floorLightExtent * float2(1, -1);
+    return {float4(clip, 0, 1), offset, h, color * color * power};
+}
+
+fragment float4 pistonFloorLightFragment(FloorLightVertex in [[stage_in]]) {
+    // Inverse-square attenuation times the incidence cosine on the floor.
+    float d2 = dot(in.offset, in.offset);
+    float inverseDistance = rsqrt(d2 + in.height * in.height);
+    float radius = min(4.0 * in.height, 5.0);
+    float fade = 1 - smoothstep(0.49, 1.0, d2 / (radius * radius));
+    float incidence = in.height * inverseDistance;
+    return float4(in.energy * (incidence * inverseDistance * inverseDistance * fade), 0);
+}
+
 fragment PistonFragment pistonVisualizerFragment(
     PistonVertex in [[stage_in]],
     constant PistonUniforms &u [[buffer(4)]],
     const device float4 *points [[buffer(6)]],
+    texture2d<float> floorLight [[texture(0)]],
     texture2d<float> shadowMask [[texture(1)]],
     texture2d<float> ropeShadow [[texture(2)]],
     texture2d<float> floorReflection [[texture(3)]]
@@ -586,21 +630,13 @@ fragment PistonFragment pistonVisualizerFragment(
         float grain = pistonNoise(float3(tile * float2(12, 38), 1.7)) - 0.5;
         float textureFade = 1 - smoothstep(0.2, 0.8, max(tileFootprint.x * 12, tileFootprint.y * 38));
         polish = saturate(polish + grain * 0.09 * textureFade);
-        floorColor *= (1 - 0.6 * seam) * (1 + 0.055 * grain * textureFade);
-        // Resting ropes stay visible but cast no light on the floor. Raised ropes
-        // spread a wider, fainter pool.
-        float3 ropeLight = float3(0);
-        for (uint piston = 0; piston < 8; ++piston) {
-            float top = u.heights[piston / 4][piston % 4] - 0.055;
-            float gap = max(0.0, top - u.groundDetail.w - u.ropes.z);
-            float3 ropeColor = (0.36 * pistonRopeColor(piston, true, u)
-                + 0.12 * pistonRopeTint(0.25, u) * saturate(u.finish.z)) * pistonRopeLift(piston, u);
-            float2 offset = floorPosition - float2((float(piston) - 3.5) * 1.85, 0);
-            float spread = max(0.0, length(offset) - 0.57) / (0.5 + 0.8 * gap);
-            ropeLight += ropeColor / ((1 + spread * spread) * (1 + spread * spread) * (1 + 0.9 * gap));
+        if (u.groundDetail.y > 0) {
+            constexpr sampler lightFilter(filter::linear, address::clamp_to_zero);
+            float2 lightUV = 0.5 + 0.5 * floorPosition / floorLightExtent;
+            float3 irradiance = floorLight.sample(lightFilter, lightUV).rgb;
+            floorColor += irradiance * groundTint * u.groundDetail.y * visibility;
         }
-        floorColor += ropeLight * groundTint * u.groundDetail.y * (1 - 0.4 * seam)
-            * mix(1.0, visibility, 0.5);
+        floorColor *= (1 - 0.6 * seam) * (1 + 0.055 * grain * textureFade);
         // A polished floor mirrors the sky and the scene, most at grazing angles.
         float3 worldRay = pistonWorldDirection(normalize(ray), u);
         float mirror = (0.04 + 0.96 * pow(1 - saturate(-worldRay.y), 5.0))

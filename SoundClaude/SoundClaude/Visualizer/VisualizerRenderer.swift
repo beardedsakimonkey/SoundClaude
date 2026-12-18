@@ -14,6 +14,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
     var pistonSettings = PistonSettings()
     var pistonCamera = PistonCameraProjection.defaultCamera
 
+    private var floorLightMap: MTLTexture?
     private var shadowMask: MTLTexture?
     private var shadowBlur: MTLTexture?
     private var shadowDepth: MTLTexture?
@@ -42,6 +43,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         let scene: MTLRenderPipelineState
         let shadow: MTLRenderPipelineState
         let glow: MTLRenderPipelineState
+        let floorLight: MTLRenderPipelineState
     }
 
     private let sceneSampleCount: Int
@@ -119,7 +121,16 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         let shadow = sampleCount == 1 ? scene : try makePipeline(device: device, library: library)
         let glow = try makePipeline(device: device, library: library,
                                     sampleCount: sampleCount, glowBlend: true)
-        return Pipelines(scene: scene, shadow: shadow, glow: glow)
+        let light = MTLRenderPipelineDescriptor()
+        light.vertexFunction = library.makeFunction(name: "pistonFloorLightVertex")
+        light.fragmentFunction = library.makeFunction(name: "pistonFloorLightFragment")
+        let color = light.colorAttachments[0]!
+        color.pixelFormat = .rgba16Float
+        color.isBlendingEnabled = true
+        color.sourceRGBBlendFactor = .one
+        color.destinationRGBBlendFactor = .one
+        return Pipelines(scene: scene, shadow: shadow, glow: glow,
+                         floorLight: try device.makeRenderPipelineState(descriptor: light))
     }
 
     private static func makePipeline(
@@ -229,6 +240,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         encoder.setDepthStencilState(depthState)
         encoder.setVertexBuffer(frame.positions, offset: 0, index: 0)
         encoder.setFragmentBuffer(frame.positions, offset: 0, index: 6)
+        encoder.setFragmentTexture(fallbackTexture, index: 0)
         encoder.setFragmentTexture(fallbackTexture, index: 1)
         encoder.setFragmentTexture(fallbackTexture, index: 2)
         encoder.setFragmentTexture(fallbackTexture, index: 3)
@@ -288,6 +300,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         encoder.setDepthStencilState(depthState)
         encoder.setVertexBuffer(frame.positions, offset: 0, index: 0)
         encoder.setFragmentBuffer(frame.positions, offset: 0, index: 6)
+        encoder.setFragmentTexture(fallbackTexture, index: 0)
         encoder.setFragmentTexture(fallbackTexture, index: 1)
         encoder.setFragmentTexture(ropeShadow ?? fallbackTexture, index: 2)
         encoder.setFragmentTexture(fallbackTexture, index: 3)
@@ -305,6 +318,35 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         return blurred
     }
 
+    private func encodeFloorLight(commandBuffer: MTLCommandBuffer, frame: PistonFrame) -> MTLTexture? {
+        guard pistonSettings.groundRopeLight > 0 else { return nil }
+        if floorLightMap == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .rgba16Float, width: 384, height: 192, mipmapped: false)
+            descriptor.storageMode = .private
+            descriptor.usage = [.renderTarget, .shaderRead]
+            floorLightMap = commandBuffer.device.makeTexture(descriptor: descriptor)
+        }
+        guard let map = floorLightMap else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = map
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        encoder.label = "Rope light on floor"
+        encoder.setRenderPipelineState(pipelines.floorLight)
+        encoder.setVertexBuffer(frame.positions, offset: 0, index: 0)
+        frame.uniforms.withUnsafeBytes {
+            encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 1)
+        }
+        // Five light samples per strand, each drawn as a quad.
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 5 * 6,
+                               instanceCount: PistonSimulation.count * pistonSettings.stringsPerPiston)
+        encoder.endEncoding()
+        return map
+    }
+
     private func encodePistonShadow(
         in view: MTKView, commandBuffer: MTLCommandBuffer,
         pipeline: MTLRenderPipelineState, frame: PistonFrame
@@ -313,6 +355,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(frame.positions, offset: 0, index: 0)
             encoder.setFragmentBuffer(frame.positions, offset: 0, index: 6)
+            encoder.setFragmentTexture(fallbackTexture, index: 0)
             encoder.setFragmentTexture(fallbackTexture, index: 1)
             encoder.setFragmentTexture(fallbackTexture, index: 2)
             encoder.setFragmentTexture(fallbackTexture, index: 3)
@@ -412,6 +455,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         source.setDepthStencilState(glowDepthState)
         source.setVertexBuffer(frame.positions, offset: 0, index: 0)
         source.setFragmentBuffer(frame.positions, offset: 0, index: 6)
+        source.setFragmentTexture(fallbackTexture, index: 0)
         source.setFragmentTexture(fallbackTexture, index: 1)
         source.setFragmentTexture(fallbackTexture, index: 2)
         source.setFragmentTexture(fallbackTexture, index: 3)
@@ -544,6 +588,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         }
         guard let pistonFrame = preparePistons(in: view) else { return }
         let ropeShadow = encodePistonRopeShadow(in: view, commandBuffer: commandBuffer, frame: pistonFrame)
+        let floorLight = encodeFloorLight(commandBuffer: commandBuffer, frame: pistonFrame)
         let frameShadow = encodePistonShadow(in: view, commandBuffer: commandBuffer,
                                             pipeline: pipelines.shadow, frame: pistonFrame)
         let reflection = encodePistonReflection(in: view, commandBuffer: commandBuffer,
@@ -553,12 +598,14 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
               let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: scenePass) else { return }
 
         encoder.setRenderPipelineState(pipelines.scene)
+        encoder.setFragmentTexture(floorLight ?? fallbackTexture, index: 0)
         encoder.setFragmentTexture(fallbackTexture, index: 1)
         encoder.setFragmentTexture(reflection ?? fallbackTexture, index: 3)
         encoder.setFragmentTexture(ropeShadow ?? fallbackTexture, index: 2)
         encoder.setVertexBuffer(pistonFrame.positions, offset: 0, index: 0)
         encoder.setFragmentBuffer(pistonFrame.positions, offset: 0, index: 6)
         var uniforms = pistonFrame.uniforms
+        if floorLight == nil { uniforms[18].y = 0 }
         // Fill the sky before drawing the floor and pistons.
         uniforms[3].w = 5
         uniforms.withUnsafeBytes { bytes in

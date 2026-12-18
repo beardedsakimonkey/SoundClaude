@@ -85,7 +85,7 @@ import Metal
                     encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 1)
                     encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 4)
                 }
-                for i in 1..<4 { encoder.setFragmentTexture(fallback, index: i) }
+                for i in 0..<4 { encoder.setFragmentTexture(fallback, index: i) }
                 encoder.drawPrimitives(type: .triangle, vertexStart: 32 * 12 * 3, vertexCount: 6)
                 encoder.endEncoding()
             }
@@ -134,6 +134,46 @@ import Metal
         precondition(covered > 0, "Fixture must draw scenePixels visible rope")
         precondition(
             missing == 0, "Glow failed its own rope depth test at \(missing) of \(covered) pixels")
+        // Move only the bob, holding piston height and strand nodes fixed.
+        let lightDescriptor = MTLRenderPipelineDescriptor()
+        lightDescriptor.vertexFunction = library.makeFunction(name: "pistonFloorLightVertex")
+        lightDescriptor.fragmentFunction = library.makeFunction(name: "pistonFloorLightFragment")
+        lightDescriptor.colorAttachments[0].pixelFormat = .rgba32Float
+        let lightPipeline = try device.makeRenderPipelineState(descriptor: lightDescriptor)
+        func tipLight(x: Float, height: Float, opening: Float = 1) -> (left: Float, right: Float) {
+            var points = [SIMD4<Float>](repeating: .zero, count: 21)
+            points[20] = SIMD4(x, height, 0, 0)
+            var uniforms = [SIMD4<Float>](repeating: .zero, count: 19)
+            uniforms[1].x = 1.5
+            uniforms[3].y = 1
+            uniforms[5].w = 2.7
+            uniforms[12] = SIMD4(1, 1, 1, opening)
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = scene
+            pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].storeAction = .store
+            let command = queue.makeCommandBuffer()!
+            let encoder = command.makeRenderCommandEncoder(descriptor: pass)!
+            encoder.setRenderPipelineState(lightPipeline)
+            encoder.setVertexBytes(points, length: points.count * 16, index: 0)
+            encoder.setVertexBytes(uniforms, length: uniforms.count * 16, index: 1)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 24, vertexCount: 6)
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            precondition(command.status == .completed)
+            var row = [SIMD4<Float>](repeating: .zero, count: 256)
+            scene.getBytes(&row, bytesPerRow: 256 * 16,
+                           from: MTLRegionMake2D(0, 128, 256, 1), mipmapLevel: 0)
+            return (row[120].x, row[136].x)
+        }
+        let left = tipLight(x: -0.75, height: 0)
+        let right = tipLight(x: 0.75, height: 0)
+        let high = tipLight(x: 0.75, height: 1)
+        precondition(left.left > left.right && right.right > right.left, "Floor light must follow the tip")
+        precondition(high.right < right.right && high.left > right.left, "Raised tips spread weaker light")
+        precondition(tipLight(x: 0.75, height: 0, opening: 0).right == 0, "Resting tips must stay dark")
+
         // A disabled sky stays transparent at normal, horizontal, and vertical views.
         let cases: [(Float, Float, Float)] = [
             (0.5, 0.8, 2.7), (0, 3.5, 2.7),
@@ -198,7 +238,7 @@ import Metal
                 encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 1)
                 encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 4)
             }
-            for i in 1..<4 { encoder.setFragmentTexture(fallback, index: i) }
+            for i in 0..<4 { encoder.setFragmentTexture(fallback, index: i) }
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: floorCase ? 6 : 3)
             encoder.endEncoding()
             command.commit()

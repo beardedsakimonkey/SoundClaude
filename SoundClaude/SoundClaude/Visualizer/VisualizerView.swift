@@ -216,7 +216,7 @@ struct VisualizerView: View {
                         .help("Highest frequency that drives the clouds, from 30 Hz up. 60 Hz is sub-bass only; 250 Hz includes bass.")
                     Divider()
                     tuningSlider("Floor reflection", value: $pistonSettings.groundReflection, range: 0...1)
-                    tuningSlider("Floor rope light", value: $pistonSettings.groundRopeLight, range: 0...2)
+                    tuningSlider("Floor rope light", value: $pistonSettings.groundRopeLight, range: 0...6)
                         .help("Colored light the glowing ropes cast on the floor.")
                     tuningSlider("Floor tile seams", value: $pistonSettings.groundTileSeams, range: 0...1)
                     Divider()
