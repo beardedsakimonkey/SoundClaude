@@ -21,7 +21,8 @@ struct SoundClaudeApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        // Keep the frame autosave key independent of private view type addresses.
+        WindowGroup(id: "main") {
             mainView
                 .frame(minWidth: 760, minHeight: 600)
                 .background(FrontOfOtherInstances())
