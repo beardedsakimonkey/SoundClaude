@@ -122,8 +122,8 @@ static float3 pistonSky(float3 d, bool detailed, float blur, constant PistonUnif
     if (presence <= 0 || u.sky.x + u.sky.y + u.sky.z <= 0) return float3(0);
     float3 accent = u.skyAccentColor.rgb;
     float elevation = max(d.y, 0.0);
-    // A low, off-axis afterglow lights the dust and the windward dune faces.
-    float3 sunset = normalize(float3(-0.62, -0.055, -1.0));
+    // Keep the afterglow centered on the camera heading, just below the horizon.
+    float3 sunset = normalize(float3(sin(u.camera.y), -0.055, -cos(u.camera.y)));
     float alignment = dot(d, sunset);
     float facing = 0.5 + 0.5 * alignment;
     float pulse = 0.8 + 0.45 * pistonEnergy(u);
