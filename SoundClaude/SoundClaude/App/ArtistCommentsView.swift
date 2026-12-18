@@ -107,6 +107,17 @@ struct ArtistCommentsView: View {
             .ignoresSafeArea(edges: .top)
         }
         .navigationTitle("Comments by \(artist.username)")
+        .toolbar {
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+            } else {
+                ToolbarItem(placement: .primaryAction) { Spacer() }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                OpenInSoundCloudButton(url: artist.permalinkURL.appending(path: "comments"))
+                    .contentHelp("Open this artist’s comments in your web browser")
+            }
+        }
         .task(id: artist.permalinkURL) {
             guard header == nil, !isHeaderImageMissing else { return }
             do {
