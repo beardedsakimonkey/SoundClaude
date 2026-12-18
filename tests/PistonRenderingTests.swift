@@ -45,15 +45,10 @@ import Metal
         let queue = device.makeCommandQueue()!
         var missing = 0
         var covered = 0
-        var raisedGlow: Float = 0
-        // Tiny position changes reproduce idle simulation drift. The glow must cover
-        // every fully covered rope pixel, despite its wider ribbon and separate pass.
-        // The last frame lowers the pistons to rest, which must dim the glow.
-        for frame in 0...33 {
-            let occluded = frame == 32
-            let resting = frame == 33
+        func renderRope(level: Float = 0.12, opening: Float = 1,
+                        drift: Float = 0, occluded: Bool = false) -> Float {
             var points = [SIMD4<Float>](repeating: SIMD4(0.4, 0.2, 0.8, 0), count: 21)
-            points[0] = SIMD4(-0.4 + Float(frame) * 0.00001, 1.8, -0.8, 0)
+            points[0] = SIMD4(-0.4 + drift, 1.8, -0.8, 0)
             let buffer = points.withUnsafeBytes {
                 device.makeBuffer(bytes: $0.baseAddress!, length: $0.count)!
             }
@@ -61,13 +56,13 @@ import Metal
             uniforms[15] = SIMD4(0, 0.8, -1, 0) // Light direction.
             uniforms[16] = SIMD4(0, 1, 0, 0) // Orbit target.
             uniforms[0] = SIMD4(1, 0.3, 0.4, 3)
-            uniforms[1] = SIMD4(repeating: resting ? 0.8 : 1.1) // Raised enough for full rope glow.
+            uniforms[1] = SIMD4(repeating: 0.8 + level * 2.7)
             uniforms[2] = uniforms[1]
             uniforms[3] = SIMD4(0.02, 24, -1.65, 0)
             uniforms[4] = SIMD4(256, 256, 1, 0.25)
             uniforms[5].w = 2.7
             uniforms[9] = SIMD4(0.42, 0.05, 1, 1.5)
-            uniforms[12] = SIMD4(1, 1, 1, 0)
+            uniforms[12] = SIMD4(1, 1, 1, opening)
             let commandBuffer = queue.makeCommandBuffer()!
             for passIndex in 0..<2 {
                 let pass = MTLRenderPassDescriptor()
@@ -107,19 +102,34 @@ import Metal
             if occluded {
                 precondition(glowPixels.allSatisfy { $0 == 0 }, "Glow must remain hidden behind foreground geometry")
             }
-            let glowEnergy = glowPixels.reduce(0, +)
-            if resting {
+            if level == 0 {
                 precondition(scenePixels.contains { $0 > 0 }, "Resting ropes must stay visible")
-                precondition(glowEnergy > 0 && glowEnergy < raisedGlow * 0.3,
-                             "Resting ropes must keep only a faint glow")
-                continue
             }
-            if frame == 0 { raisedGlow = glowEnergy }
-            for pixel in 0..<256 * 256 where scenePixels[pixel * 4 + 3] > 0.99 {
-                covered += 1
-                // Idle brightness and the halo profile give at least 0.05 alpha here.
-                if glowPixels[pixel * 4 + 3] < 0.04 { missing += 1 }
+            if level >= 0.1 && opening == 1 && !occluded {
+                for pixel in 0..<256 * 256 where scenePixels[pixel * 4 + 3] > 0.99 {
+                    covered += 1
+                    // Idle brightness and the halo profile give at least 0.05 alpha here.
+                    if glowPixels[pixel * 4 + 3] < 0.04 { missing += 1 }
+                }
             }
+            return glowPixels.reduce(0, +)
+        }
+
+        // Tiny position changes reproduce idle simulation drift.
+        let raisedGlow = renderRope()
+        for frame in 1..<32 {
+            _ = renderRope(drift: Float(frame) * 0.00001)
+        }
+        _ = renderRope(occluded: true)
+        let restingGlow = renderRope(level: 0)
+        precondition(restingGlow > 0 && restingGlow < raisedGlow * 0.3,
+                     "Resting ropes must keep only a faint glow")
+        // Opening progress spans the first 10% of piston travel.
+        for progress: Float in [0, 0.25, 0.5, 0.75, 1] {
+            let expected = renderRope(level: progress * 0.1)
+            let actual = renderRope(opening: progress)
+            precondition(abs(actual / expected - 1) < 0.001,
+                         "Opening glow must match the piston lift curve")
         }
         precondition(covered > 0, "Fixture must draw scenePixels visible rope")
         precondition(
@@ -155,7 +165,7 @@ import Metal
             uniforms[4] = SIMD4(256, 256, 1, 0.25)
             uniforms[5].w = travel
             uniforms[11] = SIMD4(0.52, 0.72, 1.0, 0)
-            uniforms[12] = SIMD4(1, 1, 1, 0)
+            uniforms[12] = SIMD4(1, 1, 1, 1)
             if floorCase {
                 uniforms[3].w = 2
                 uniforms[10] = SIMD4(0.23, 0.28, 0.31, 0)

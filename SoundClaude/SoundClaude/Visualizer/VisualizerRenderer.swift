@@ -9,6 +9,8 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
     private var accentTransitionFrom: SIMD3<Float>
     private var accentTransitionTarget: SIMD3<Float>
     private var accentTransitionStart: Double?
+    private let transitionDuration = 1.2
+    private lazy var openingStart = ProcessInfo.processInfo.systemUptime
     var pistonSettings = PistonSettings()
     var pistonCamera = PistonCameraProjection.defaultCamera
 
@@ -179,7 +181,8 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         uniforms.append(SIMD4<Float>(pistonSettings.groundColor, 0))
         let colors = pistonSettings.lightingColors(for: displayedArtworkAccent)
         uniforms.append(SIMD4<Float>(VisualizerGrade.sRGBEncoded(colors.sky), 0))
-        uniforms.append(SIMD4<Float>(colors.light, 0))
+        let openingProgress = Float(min(1, max(0, (now - openingStart) / transitionDuration)))
+        uniforms.append(SIMD4<Float>(colors.light, openingProgress))
         uniforms.append(SIMD4<Float>(pistonSettings.groundHighlightStrength, pistonSettings.groundHighlightSoftness,
                                      pistonSettings.groundFogStart, pistonSettings.groundFogDensity))
         uniforms.append(SIMD4<Float>(VisualizerGrade.sRGBEncoded(pistonSettings.backgroundColor), 0))
@@ -517,7 +520,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         let target = SIMD3<Float>(Float(accent.red), Float(accent.green), Float(accent.blue))
         let now = ProcessInfo.processInfo.systemUptime
         if let start = accentTransitionStart {
-            let progress = Float(min(1, max(0, (now - start) / 1.2)))
+            let progress = Float(min(1, max(0, (now - start) / transitionDuration)))
             let eased = progress * progress * (3 - 2 * progress)
             displayedAccent = accentTransitionFrom + (accentTransitionTarget - accentTransitionFrom) * eased
             if progress == 1 { accentTransitionStart = nil }

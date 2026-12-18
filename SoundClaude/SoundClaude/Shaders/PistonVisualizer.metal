@@ -13,7 +13,7 @@ struct PistonUniforms {
     float4 finish; // reflection strength, edge softness, neutral rope glow, bloom strength
     float4 groundColor; // linear RGB, unused
     float4 skyAccentColor; // encoded RGB artwork hue, unused
-    float4 lightColor; // linear RGB scene light tint with unit luminance, unused
+    float4 lightColor; // linear RGB scene light tint with unit luminance, opening progress
     float4 groundAppearance; // highlight strength, softness, fog start, fog density
     float4 fogColor; // encoded RGB matching the sky backdrop, unused
     float4 lightDirection; // world-space direction toward the scene light, unused
@@ -38,7 +38,10 @@ struct PistonVertex {
 static float pistonRopeLift(uint piston, constant PistonUniforms &u) {
     float height = u.heights[piston / 4][piston % 4];
     float level = u.stripes.w > 0 ? saturate((height - 0.8) / u.stripes.w) : 0;
-    return smoothstep(0.0, 0.1, level);
+    // On opening, let the ropes rise from their resting settings along the
+    // same curve as the first 10% of travel, up to the actual piston height.
+    const float fullLift = 0.1;
+    return smoothstep(0.0, fullLift, min(level, fullLift * u.lightColor.w));
 }
 static float pistonRopeBrightness(uint piston, constant PistonUniforms &u) {
     return mix(u.viewport.z, 1.0, pistonRopeLift(piston, u));
