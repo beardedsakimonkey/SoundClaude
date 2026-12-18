@@ -587,14 +587,14 @@ fragment PistonFragment pistonVisualizerFragment(
         float textureFade = 1 - smoothstep(0.2, 0.8, max(tileFootprint.x * 12, tileFootprint.y * 38));
         polish = saturate(polish + grain * 0.09 * textureFade);
         floorColor *= (1 - 0.6 * seam) * (1 + 0.055 * grain * textureFade);
-        // Each ring of glowing ropes lights the floor below it. Raised ropes
+        // Resting ropes stay visible but cast no light on the floor. Raised ropes
         // spread a wider, fainter pool.
         float3 ropeLight = float3(0);
         for (uint piston = 0; piston < 8; ++piston) {
             float top = u.heights[piston / 4][piston % 4] - 0.055;
             float gap = max(0.0, top - u.groundDetail.w - u.ropes.z);
             float3 ropeColor = (0.36 * pistonRopeColor(piston, true, u)
-                + 0.12 * pistonRopeTint(0.25, u) * saturate(u.finish.z)) * pistonRopeBrightness(piston, u);
+                + 0.12 * pistonRopeTint(0.25, u) * saturate(u.finish.z)) * pistonRopeLift(piston, u);
             float2 offset = floorPosition - float2((float(piston) - 3.5) * 1.85, 0);
             float spread = max(0.0, length(offset) - 0.57) / (0.5 + 0.8 * gap);
             ropeLight += ropeColor / ((1 + spread * spread) * (1 + spread * spread) * (1 + 0.9 * gap));
