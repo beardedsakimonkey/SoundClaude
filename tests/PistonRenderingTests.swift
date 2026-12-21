@@ -2,7 +2,23 @@ import Foundation
 import Metal
 
 @main struct PistonRenderingTests {
+    static func testAccentTransition() {
+        let red = PistonAccent(sRGB: SIMD3(1, 0, 0))
+        let blue = PistonAccent(sRGB: SIMD3(0, 0, 1))
+        let black = PistonAccent(sRGB: .zero)
+        let midpoint = red.interpolated(to: blue, fraction: 0.5)
+        // OKLab midpoint in linear sRGB, normalized to the sky's peak.
+        let expected = SIMD3<Float>(0.263734, 0.086572, 0.362824) / 0.362824
+        precondition(abs(midpoint.sky.x - expected.x) < 0.0001)
+        precondition(abs(midpoint.sky.y - expected.y) < 0.0001)
+        precondition(midpoint.sky.z == 1 && midpoint.strength == 1)
+        precondition(midpoint.interpolated(to: black, fraction: 0) == midpoint)
+        precondition(midpoint.interpolated(to: black, fraction: 0.5).sky == midpoint.sky * 0.5)
+        precondition(midpoint.interpolated(to: black, fraction: 1).sky == .zero)
+    }
+
     static func main() throws {
+        testAccentTransition()
         guard let device = MTLCreateSystemDefaultDevice() else {
             fatalError("Piston rendering tests require scenePixels Metal device")
         }

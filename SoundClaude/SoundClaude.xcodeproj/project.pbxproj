@@ -15,6 +15,7 @@
 		C92810000000000000000003 /* PistonSolver.c in Sources */ = {isa = PBXBuildFile; fileRef = C92800000000000000000003; settings = {COMPILER_FLAGS = "-O2"; }; };
 		C92810000000000000000002 /* PistonVisualizer.metal in Sources */ = {isa = PBXBuildFile; fileRef = C92800000000000000000002; };
 		C92810000000000000000001 /* PistonSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92800000000000000000001; };
+		AF7E10000000000000000001 /* PistonAccent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF7E00000000000000000001; };
 		C92A10000000000000000001 /* VisualizerGrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000001; };
 		C92A10000000000000000002 /* VisualizerGrade.metal in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000002; };
 		D91700000000000000000002 /* RecentSearchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D91700000000000000000012 /* RecentSearchStore.swift */; };
@@ -81,6 +82,7 @@
 		D100F1000000000000000001 /* DetailPlayButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = D100F1000000000000000002 /* DetailPlayButton.swift */; };
 		D922C0000000000000000001 /* WaveformCommentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D922C0000000000000000002 /* WaveformCommentsView.swift */; };
 		D922C0000000000000000003 /* WaveformShadingCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = D922C0000000000000000004 /* WaveformShadingCache.swift */; };
+		D922D0000000000000000003 /* OKLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = D922D0000000000000000004 /* OKLab.swift */; };
 		D921C0000000000000000001 /* WaveformCommentIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D921C0000000000000000002 /* WaveformCommentIndex.swift */; };
 		A1000000000000000000001F /* MemoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000037 /* MemoryCache.swift */; };
 		D100000000000000000000B0 /* RequestCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = D200000000000000000000B0 /* RequestCache.swift */; };
@@ -157,6 +159,7 @@
 		C92800000000000000000003 /* PistonSolver.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PistonSolver.c; sourceTree = "<group>"; };
 		C92800000000000000000002 /* PistonVisualizer.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = PistonVisualizer.metal; sourceTree = "<group>"; };
 		C92800000000000000000001 /* PistonSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PistonSimulation.swift; sourceTree = "<group>"; };
+		AF7E00000000000000000001 /* PistonAccent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PistonAccent.swift; sourceTree = "<group>"; };
 		C92A00000000000000000001 /* VisualizerGrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerGrade.swift; sourceTree = "<group>"; };
 		C92A00000000000000000002 /* VisualizerGrade.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = VisualizerGrade.metal; sourceTree = "<group>"; };
 		D91700000000000000000012 /* RecentSearchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentSearchStore.swift; sourceTree = "<group>"; };
@@ -239,6 +242,7 @@
 		D100F1000000000000000002 /* DetailPlayButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailPlayButton.swift; sourceTree = "<group>"; };
 		D922C0000000000000000002 /* WaveformCommentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformCommentsView.swift; sourceTree = "<group>"; };
 		D922C0000000000000000004 /* WaveformShadingCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformShadingCache.swift; sourceTree = "<group>"; };
+		D922D0000000000000000004 /* OKLab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OKLab.swift; sourceTree = "<group>"; };
 		D921C0000000000000000002 /* WaveformCommentIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformCommentIndex.swift; sourceTree = "<group>"; };
 		A20000000000000000000037 /* MemoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryCache.swift; sourceTree = "<group>"; };
 		D200000000000000000000B0 /* RequestCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestCache.swift; sourceTree = "<group>"; };
@@ -413,6 +417,7 @@
 				D100F1000000000000000002 /* DetailPlayButton.swift */,
 				D922C0000000000000000002 /* WaveformCommentsView.swift */,
 				D922C0000000000000000004 /* WaveformShadingCache.swift */,
+				D922D0000000000000000004 /* OKLab.swift */,
 				D921C0000000000000000002 /* WaveformCommentIndex.swift */,
 				A2000000000000000000002D /* TrackArtworkView.swift */,
 				A200000000000000000000F9 /* DetailArtworkTiltHost.swift */,
@@ -513,6 +518,7 @@
 			isa = PBXGroup;
 			children = (
 				C92800000000000000000001 /* PistonSimulation.swift */,
+				AF7E00000000000000000001 /* PistonAccent.swift */,
 				C92A00000000000000000001 /* VisualizerGrade.swift */,
 				C92800000000000000000004 /* PistonSolver.h */,
 				C92800000000000000000003 /* PistonSolver.c */,
@@ -651,6 +657,7 @@
 			files = (
 				C92810000000000000000002 /* PistonVisualizer.metal in Sources */,
 				C92810000000000000000001 /* PistonSimulation.swift in Sources */,
+				AF7E10000000000000000001 /* PistonAccent.swift in Sources */,
 				C92A10000000000000000001 /* VisualizerGrade.swift in Sources */,
 				C92A10000000000000000002 /* VisualizerGrade.metal in Sources */,
 				C92810000000000000000003 /* PistonSolver.c in Sources */,
@@ -720,6 +727,7 @@
 				D100F1000000000000000001 /* DetailPlayButton.swift in Sources */,
 				D922C0000000000000000001 /* WaveformCommentsView.swift in Sources */,
 				D922C0000000000000000003 /* WaveformShadingCache.swift in Sources */,
+				D922D0000000000000000003 /* OKLab.swift in Sources */,
 				D921C0000000000000000001 /* WaveformCommentIndex.swift in Sources */,
 				A10000000000000000000015 /* TrackArtworkView.swift in Sources */,
 				A100000000000000000000F9 /* DetailArtworkTiltHost.swift in Sources */,

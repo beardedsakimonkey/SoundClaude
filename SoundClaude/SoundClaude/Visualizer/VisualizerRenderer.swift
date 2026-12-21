@@ -5,9 +5,9 @@ import simd
 
 final class VisualizerRenderer: NSObject, MTKViewDelegate {
     var accent: ArtworkAccent
-    private var displayedAccent: SIMD3<Float>
-    private var accentTransitionFrom: SIMD3<Float>
-    private var accentTransitionTarget: SIMD3<Float>
+    private var displayedAccent: PistonAccent
+    private var accentTransitionFrom: PistonAccent
+    private var accentTransitionTarget: PistonAccent
     private var accentTransitionStart: Double?
     private let transitionDuration = 1.2
     private lazy var openingStart = ProcessInfo.processInfo.systemUptime
@@ -93,10 +93,10 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         depth.isDepthWriteEnabled = false
         glowDepthState = device.makeDepthStencilState(descriptor: depth)
         self.accent = accent
-        let rgb = SIMD3<Float>(Float(accent.red), Float(accent.green), Float(accent.blue))
-        displayedAccent = rgb
-        accentTransitionFrom = rgb
-        accentTransitionTarget = rgb
+        let initialAccent = PistonAccent(sRGB: SIMD3(accent.red, accent.green, accent.blue))
+        displayedAccent = initialAccent
+        accentTransitionFrom = initialAccent
+        accentTransitionTarget = initialAccent
         let textureDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false
         )
@@ -190,7 +190,7 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
         uniforms.append(SIMD4<Float>(pistonSettings.reflectionStrength, pistonSettings.edgeSoftness,
                                      pistonSettings.neutralRopeGlow, pistonSettings.bloomStrength))
         uniforms.append(SIMD4<Float>(pistonSettings.groundColor, 0))
-        let colors = pistonSettings.lightingColors(for: displayedArtworkAccent)
+        let colors = pistonSettings.lightingColors(for: displayedAccent)
         uniforms.append(SIMD4<Float>(VisualizerGrade.sRGBEncoded(colors.sky), 0))
         let openingProgress = Float(min(1, max(0, (now - openingStart) / transitionDuration)))
         uniforms.append(SIMD4<Float>(colors.light, openingProgress))
@@ -554,19 +554,13 @@ final class VisualizerRenderer: NSObject, MTKViewDelegate {
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
-    private var displayedArtworkAccent: ArtworkAccent {
-        ArtworkAccent(red: Double(displayedAccent.x),
-                      green: Double(displayedAccent.y),
-                      blue: Double(displayedAccent.z))
-    }
-
     private func updateAccent() {
-        let target = SIMD3<Float>(Float(accent.red), Float(accent.green), Float(accent.blue))
+        let target = PistonAccent(sRGB: SIMD3(accent.red, accent.green, accent.blue))
         let now = ProcessInfo.processInfo.systemUptime
         if let start = accentTransitionStart {
             let progress = Float(min(1, max(0, (now - start) / transitionDuration)))
             let eased = progress * progress * (3 - 2 * progress)
-            displayedAccent = accentTransitionFrom + (accentTransitionTarget - accentTransitionFrom) * eased
+            displayedAccent = accentTransitionFrom.interpolated(to: accentTransitionTarget, fraction: eased)
             if progress == 1 { accentTransitionStart = nil }
         }
         if target != accentTransitionTarget {

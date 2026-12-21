@@ -54,19 +54,11 @@ struct PistonSettings: Equatable {
     var lightDirection: SIMD3<Float> { SIMD3(0, 0.8 + lightYOffset, 0.7 + lightZOffset) }
 
     /// Derive both linear lighting colors from the same artwork transition.
-    func lightingColors(for accent: ArtworkAccent) -> (sky: SIMD3<Float>, light: SIMD3<Float>) {
-        func linear(_ value: Double) -> Float {
-            let c = Float(value)
-            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
-        }
-        let color = SIMD3(linear(accent.red), linear(accent.green), linear(accent.blue))
-        // Artwork accents peak at 0.75 or higher. Fade both colors toward black
-        // when the transition falls below that threshold.
-        let strength = Float(min(1, max(0, max(accent.red, accent.green, accent.blue) / 0.75)))
-        let sky = color / max(color.max(), 0.000001) * strength
+    func lightingColors(for accent: PistonAccent) -> (sky: SIMD3<Float>, light: SIMD3<Float>) {
+        let sky = accent.sky
         let luminance = simd_dot(sky, SIMD3(0.2126, 0.7152, 0.0722))
         guard luminance > 0 else { return (sky, .zero) }
-        let light = simd_mix(.one, sky / luminance, SIMD3(repeating: lightTint)) * strength
+        let light = simd_mix(.one, sky / luminance, SIMD3(repeating: lightTint)) * accent.strength
         return (sky, light)
     }
 

@@ -329,6 +329,8 @@ test-artist-tracks:
 .PHONY: test-piston-rendering
 SRC_piston_rendering := \
 	-parse-as-library \
+	SoundClaude/SoundClaude/App/OKLab.swift \
+	SoundClaude/SoundClaude/Visualizer/PistonAccent.swift \
 	tests/PistonRenderingTests.swift
 test-piston-rendering:
 	@mkdir -p /tmp/soundclaude-tests
@@ -448,6 +450,7 @@ SRC_track_waveform_navigation := \
 	SoundClaude/SoundClaude/App/DetailWaveformSlot.swift \
 	SoundClaude/SoundClaude/App/DetailScrollForwarder.swift \
 	SoundClaude/SoundClaude/App/TrackWaveformView.swift \
+	SoundClaude/SoundClaude/App/OKLab.swift \
 	SoundClaude/SoundClaude/App/WaveformShadingCache.swift \
 	SoundClaude/SoundClaude/App/ContentHover.swift \
 	SoundClaude/SoundClaude/App/LoadingSpinner.swift \
