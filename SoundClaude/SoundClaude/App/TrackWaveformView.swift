@@ -450,7 +450,7 @@ struct TrackWaveformView: View {
                     if layout == .detail {
                         HStack(spacing: 0) {
                             timestamp(timestampCurrentTime, color: accentColor(isDark: true))
-                                .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.5)) {
+                                .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0)) {
                                     $0.scaleEffect(showsHoverPreview ? 1.15 : 1, anchor: .bottom)
                                 }
                                 .frame(width: 0)
